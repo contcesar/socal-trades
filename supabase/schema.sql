@@ -202,6 +202,45 @@ create trigger businesses_set_updated_at
   for each row execute function set_updated_at();
 
 -- ---------------------------------------------------------------------------
+-- published_at: when a listing was approved (last moved to 'published').
+-- Set by trigger so every path (admin editor, Publish button, SQL) records it.
+-- Editing an already-published listing leaves it alone; hiding and then
+-- re-publishing stamps a new date.
+-- ---------------------------------------------------------------------------
+alter table businesses add column if not exists published_at timestamptz;
+
+create or replace function set_published_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.status = 'published'
+     and (tg_op = 'INSERT' or old.status is distinct from 'published' or new.published_at is null) then
+    new.published_at = now();
+  elsif tg_op = 'UPDATE' and new.status = 'published' then
+    new.published_at = old.published_at; -- clients can't rewrite the date
+  end if;
+  return new;
+end;
+$$;
+
+-- Backfill listings published before this column existed. No approval time
+-- was recorded for them, so use the last update (exact for listings not
+-- edited since they were published, later than the real date otherwise).
+-- Triggers are off for the backfill so it doesn't bump updated_at.
+drop trigger if exists businesses_set_published_at on businesses;
+alter table businesses disable trigger businesses_set_updated_at;
+update businesses set published_at = updated_at
+  where status = 'published' and published_at is null;
+alter table businesses enable trigger businesses_set_updated_at;
+
+create trigger businesses_set_published_at
+  before insert or update on businesses
+  for each row execute function set_published_at();
+
+create index if not exists businesses_published_at_idx on businesses(published_at desc);
+
+-- ---------------------------------------------------------------------------
 -- Row Level Security
 -- The public site builds with the anon key and needs to read published
 -- businesses and all trades. Everything else is admin/service-role only.
