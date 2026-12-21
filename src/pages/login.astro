@@ -54,7 +54,7 @@ import Turnstile from "../components/Turnstile.astro";
 
       <div class="flex flex-col gap-1 text-lg text-gray-700">
         <a href="/forgot" class="text-brand-blue underline">Forgot your password?</a>
-        <span>New here? <a href="/signup" class="text-brand-blue underline">Sign up</a>.</span>
+        <span>New here? <a id="login-signup-link" href="/signup" class="text-brand-blue underline">Sign up</a>.</span>
       </div>
     </form>
 
@@ -84,6 +84,12 @@ import Turnstile from "../components/Turnstile.astro";
     form.hidden = true;
     unavailable.hidden = false;
     unavailable.classList.remove("hidden");
+  }
+
+  // Keep a ?next= destination when switching to the sign-up page.
+  const nextQuery = new URLSearchParams(location.search).get("next");
+  if (nextQuery && nextQuery.startsWith("/")) {
+    document.getElementById("login-signup-link")?.setAttribute("href", `/signup?next=${encodeURIComponent(nextQuery)}`);
   }
 
   function showError(text: string): void {

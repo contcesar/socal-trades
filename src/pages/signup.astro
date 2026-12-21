@@ -59,8 +59,8 @@ import Turnstile from "../components/Turnstile.astro";
         <span class="text-lg text-gray-800">
           I own a business in the trades
           <span class="mt-1 block text-base text-gray-600">
-            Use your company email (matching your website domain), not a personal
-            one. We will take you to add your company after you sign up.
+            Any email works. To add a new company we will ask for your company
+            email; to claim an existing profile you can verify by phone.
           </span>
         </span>
       </label>
@@ -87,7 +87,7 @@ import Turnstile from "../components/Turnstile.astro";
       <p id="signup-msg" class="hidden text-lg" role="alert"></p>
 
       <p class="text-lg text-gray-700">
-        Already have an account? <a href="/login" class="text-brand-blue underline">Log in</a>.
+        Already have an account? <a id="signup-login-link" href="/login" class="text-brand-blue underline">Log in</a>.
       </p>
     </form>
 
@@ -112,7 +112,6 @@ import Turnstile from "../components/Turnstile.astro";
 
 <script>
   import { getSupabase, isConfigured, setAuthFlag } from "../lib/supabaseClient";
-  import { isBusinessEmail } from "../lib/emailDomain";
   import { turnstileToken } from "../lib/turnstile";
 
   const form = document.getElementById("signup-form") as HTMLFormElement;
@@ -125,6 +124,12 @@ import Turnstile from "../components/Turnstile.astro";
   const confirmEmailPanel = document.getElementById("signup-confirm-email")!;
   const confirmTo = document.getElementById("confirm-to")!;
   const unavailable = document.getElementById("signup-unavailable")!;
+
+  // Keep a ?next= destination when switching to the login page.
+  const nextQuery = new URLSearchParams(location.search).get("next");
+  if (nextQuery && nextQuery.startsWith("/")) {
+    document.getElementById("signup-login-link")?.setAttribute("href", `/login?next=${encodeURIComponent(nextQuery)}`);
+  }
 
   if (!isConfigured()) {
     form.hidden = true;
@@ -155,17 +160,15 @@ import Turnstile from "../components/Turnstile.astro";
       showError("The passwords do not match.");
       return;
     }
-    // Business owners must use a company email (not a free/personal provider).
-    if (ownerInput.checked && !isBusinessEmail(email)) {
-      showError(
-        "Business owners need to sign up with a company email that matches your website domain. If you only have a personal email, email us at hello@socaltrades.net and we will verify and add your business for you.",
-      );
-      return;
-    }
     const supabase = getSupabase();
     if (!supabase) return;
 
-    const target = ownerInput.checked ? "/list-your-company" : "/account";
+    // A ?next= path (e.g. a claim page) wins, so people land back where they started.
+    const nextParam = new URLSearchParams(location.search).get("next");
+    const target =
+      nextParam && nextParam.startsWith("/")
+        ? nextParam
+        : ownerInput.checked ? "/list-your-company" : "/account";
     try {
       localStorage.setItem("st_post_login_next", target);
     } catch {

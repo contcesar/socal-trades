@@ -53,6 +53,7 @@ import SearchCategories from "./SearchCategories.astro";
             aria-label="Menu"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-5 w-5 text-gray-700" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"></path></svg>
+            <span id="menu-pending-dot" class="hidden min-w-[1.5rem] rounded-full bg-brand-red-dark px-1.5 text-center text-sm font-bold text-white" hidden aria-hidden="true"></span>
             <svg id="menu-avatar" viewBox="0 0 24 24" fill="currentColor" class="hidden h-7 w-7 text-gray-500" aria-hidden="true" hidden><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4 0-9 2-9 6v0h18v0c0-4-5-6-9-6z"></path></svg>
           </summary>
           <nav
@@ -62,6 +63,9 @@ import SearchCategories from "./SearchCategories.astro";
             <a id="menu-signup" href="/signup" class="block px-4 py-2 font-semibold hover:bg-gray-100">Sign up</a>
             <a id="menu-login" href="/login" class="block px-4 py-2 hover:bg-gray-100">Log in</a>
             <a id="menu-account" href="/account" class="hidden px-4 py-2 font-semibold hover:bg-gray-100" hidden>Account</a>
+            <a id="menu-admin" href="/admin" class="hidden px-4 py-2 font-semibold hover:bg-gray-100" hidden>
+              Admin <span id="menu-admin-count" class="ml-1 hidden rounded-full bg-brand-red-dark px-2 text-sm text-white" hidden></span>
+            </a>
             <hr class="my-2 border-gray-200" />
             <a href="/saved" class="block px-4 py-2 hover:bg-gray-100">Saved companies</a>
             <a id="menu-listcompany" href="/list-your-company" class="block px-4 py-2 hover:bg-gray-100">List your company</a>
@@ -139,6 +143,57 @@ import SearchCategories from "./SearchCategories.astro";
   } catch {
     /* storage blocked; show the logged-out menu */
   }
+
+  // Admins: show how many new company submissions and claims are waiting for
+  // review. Reads the Supabase session straight from storage and asks the REST
+  // API for counts (RLS only lets admins see drafts and claims), so directory
+  // pages still never load the auth SDK. Falls back to the count the admin page
+  // last saved when the stored session has expired.
+  function showPending(n: number): void {
+    if (!(n > 0)) return;
+    const label = n > 99 ? "99+" : String(n);
+    for (const id of ["menu-pending-dot", "menu-admin-count"]) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      el.textContent = label;
+      show(id);
+    }
+    document.querySelector("header details summary")?.setAttribute("aria-label", `Menu, ${n} waiting for review`);
+  }
+  async function adminPending(): Promise<void> {
+    try {
+      if (localStorage.getItem("st_admin") !== "1") return;
+      show("menu-admin");
+      document.getElementById("menu-admin")?.classList.add("block");
+      const cached = Number(localStorage.getItem("st_admin_pending") || 0);
+      const url = (import.meta.env.PUBLIC_SUPABASE_URL as string | undefined)?.trim().replace(/\/+$/, "");
+      const anon = (import.meta.env.PUBLIC_SUPABASE_ANON_KEY as string | undefined)?.trim();
+      const key = Object.keys(localStorage).find((k) => /^sb-.+-auth-token$/.test(k));
+      const session = key ? JSON.parse(localStorage.getItem(key) || "null") : null;
+      const token: string | undefined = session?.access_token;
+      if (!url || !anon || !token || (session.expires_at ?? 0) * 1000 < Date.now()) {
+        return showPending(cached);
+      }
+      const base = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+      const count = async (path: string): Promise<number> => {
+        const res = await fetch(`${base}/rest/v1/${path}`, {
+          method: "HEAD",
+          headers: { apikey: anon, Authorization: `Bearer ${token}`, Prefer: "count=exact" },
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        return Number((res.headers.get("content-range") || "").split("/")[1]) || 0;
+      };
+      const [drafts, claims] = await Promise.all([
+        count("businesses?status=eq.draft&select=id"),
+        count("claims?status=eq.pending_review&select=id"),
+      ]);
+      localStorage.setItem("st_admin_pending", String(drafts + claims));
+      showPending(drafts + claims);
+    } catch {
+      try { showPending(Number(localStorage.getItem("st_admin_pending") || 0)); } catch { /* ignore */ }
+    }
+  }
+  adminPending();
 
   // Close the menu dropdown after a selection. Clicking a link navigates to a
   // fresh page (naturally closed), but the browser's back/forward cache can

@@ -25,6 +25,11 @@ import SiteFooter from "../components/SiteFooter.astro";
         Go to admin
       </a>
 
+      <section id="acct-claims" class="mt-8 hidden rounded-xl border border-gray-200 bg-white p-5" hidden>
+        <h2 class="text-xl font-bold text-brand-blue">Your companies</h2>
+        <ul id="acct-claims-list" class="mt-3 flex flex-col gap-3"></ul>
+      </section>
+
       <div class="mt-6">
         <a href="/saved" class="text-lg text-brand-blue underline">Saved companies</a>
       </div>
@@ -112,6 +117,45 @@ import SiteFooter from "../components/SiteFooter.astro";
       }
     } catch {
       /* admins table may not exist yet; ignore */
+    }
+
+    // Profiles this account has claimed or asked to claim, with their status.
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      const res = await fetch("/.netlify/functions/claim", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sess.session?.access_token ?? ""}`,
+        },
+        body: JSON.stringify({ action: "mine" }),
+      });
+      const { claims } = res.ok ? await res.json() : { claims: [] };
+      if (Array.isArray(claims) && claims.length) {
+        const labels: Record<string, string> = {
+          approved: "You manage this profile",
+          pending_review: "Waiting for a phone check (1 to 2 business days)",
+          rejected: "Not approved. Contact us if this is a mistake.",
+        };
+        const list = document.getElementById("acct-claims-list")!;
+        for (const c of claims) {
+          const li = document.createElement("li");
+          const a = document.createElement("a");
+          a.href = `/business/${c.business?.slug ?? ""}`;
+          a.className = "text-lg font-semibold text-brand-blue underline";
+          a.textContent = c.business?.name ?? "Company";
+          const p = document.createElement("p");
+          p.className = c.status === "approved" ? "text-base text-green-700" : "text-base text-gray-700";
+          p.textContent = labels[c.status] ?? c.status;
+          li.append(a, p);
+          list.append(li);
+        }
+        const section = document.getElementById("acct-claims")!;
+        section.hidden = false;
+        section.classList.remove("hidden");
+      }
+    } catch {
+      /* claims are optional on this page */
     }
 
     // Change password (the active session authorizes the update).

@@ -2,6 +2,7 @@
 import BaseLayout from "../../../layouts/BaseLayout.astro";
 import SiteHeader from "../../../components/SiteHeader.astro";
 import SiteFooter from "../../../components/SiteFooter.astro";
+import Turnstile from "../../../components/Turnstile.astro";
 import { getPublishedBusinesses, getBusinessBySlug } from "../../../lib/data";
 
 export async function getStaticPaths() {
@@ -14,6 +15,13 @@ const business = await getBusinessBySlug(slug!);
 if (!business) return Astro.redirect("/404");
 
 const title = `Claim ${business.name} | SoCal Trades`;
+const claimPath = `/business/${business.slug}/claim`;
+// Domain hint for the email field ("you@acme.com"), from the listing's website.
+const domain = business.website
+  ? business.website.replace(/^https?:\/\//i, "").replace(/^www\./i, "").split("/")[0].toLowerCase()
+  : "";
+const inputClass =
+  "tap-target rounded-lg border-2 border-gray-300 bg-white px-4 text-lg text-gray-900 focus:border-brand-blue";
 ---
 
 <BaseLayout title={title} description={`Claim the ${business.name} profile on SoCal Trades.`} noindex={true}>
@@ -28,53 +36,336 @@ const title = `Claim ${business.name} | SoCal Trades`;
           Claiming is not available for this profile. If you believe this is
           your business, please <a href="/contact" class="text-brand-blue underline">contact us</a>.
         </p>
-        <p class="mt-6">
-          <a href={`/business/${business.slug}`} class="text-brand-blue underline">
-            Back to {business.name}
-          </a>
-        </p>
       </div>
     ) : (
-    <>
-    <p class="mt-3 text-lg text-gray-800">
-      Enter a work email that matches your business website domain. We will send
-      a verification link. Once you confirm, you can edit your profile.
-    </p>
+    <div
+      id="claim-app"
+      data-business-id={business.id}
+      data-slug={business.slug}
+      data-claim-path={claimPath}
+    >
+      <ol class="mt-4 list-decimal space-y-1 pl-6 text-lg text-gray-800">
+        <li>Log in, or create a free account with any email.</li>
+        <li>Prove the business is yours, by email code or by phone.</li>
+        <li>The profile is linked to your account.</li>
+      </ol>
 
-    <form class="mt-6 flex flex-col gap-4" aria-describedby="claim-note">
-      <input type="hidden" name="business_id" value={business.id} />
-      <label class="text-lg font-semibold text-gray-800" for="claim-email">
-        Work email
-      </label>
-      <input
-        id="claim-email"
-        type="email"
-        name="email"
-        required
-        placeholder={`you@${business.website ? business.website.replace(/^https?:\/\/(www\.)?/, "") : "yourcompany.com"}`}
-        class="tap-target rounded-lg border-2 border-gray-300 bg-white px-4 text-lg text-gray-900 focus:border-brand-blue"
-      />
-      <button
-        type="submit"
-        disabled
-        class="tap-target rounded-lg bg-brand-blue px-6 text-lg font-semibold text-white opacity-60"
-      >
-        Send verification email
-      </button>
-      <p id="claim-note" class="text-base text-gray-600">
-        Verification goes live in Phase 3. The email domain must match your
-        website domain.
+      <p id="claim-loading" class="mt-6 text-lg text-gray-700">Loading…</p>
+
+      {/* Step 1: not signed in */}
+      <div id="claim-login" class="mt-6 hidden rounded-xl border border-gray-200 bg-white p-6" hidden>
+        <h2 class="text-2xl font-bold text-brand-blue">First, log in</h2>
+        <p class="mt-2 text-lg text-gray-800">
+          Any email works for your account, including Gmail or Yahoo. You come
+          straight back here afterwards.
+        </p>
+        <div class="mt-4 flex flex-wrap gap-3">
+          <a id="claim-signup-link" href={`/signup?next=${encodeURIComponent(claimPath)}`}
+            class="tap-target inline-flex items-center rounded-lg bg-brand-blue px-6 text-lg font-semibold text-white hover:opacity-90">
+            Create free account
+          </a>
+          <a href={`/login?next=${encodeURIComponent(claimPath)}`}
+            class="tap-target inline-flex items-center rounded-lg border-2 border-brand-blue px-6 text-lg font-semibold text-brand-blue hover:bg-brand-blue hover:text-white">
+            Log in
+          </a>
+        </div>
+      </div>
+
+      {/* Step 2: details + verification method */}
+      <form id="claim-form" class="mt-6 hidden flex-col gap-5" hidden novalidate>
+        <p class="text-lg text-gray-800">
+          Signed in as <span id="claim-account" class="font-semibold"></span>.
+        </p>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-lg font-semibold text-gray-800" for="claim-name">Your name</label>
+          <input id="claim-name" type="text" autocomplete="name" required class={inputClass} />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-lg font-semibold text-gray-800" for="claim-role">Your role</label>
+          <select id="claim-role" class={inputClass}>
+            <option value="owner">Owner</option>
+            <option value="manager">Manager</option>
+            <option value="employee">Employee</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-lg font-semibold text-gray-800" for="claim-phone">Your phone</label>
+          <input id="claim-phone" type="tel" autocomplete="tel" required class={inputClass} />
+        </div>
+
+        <fieldset class="flex flex-col gap-3">
+          <legend class="text-lg font-semibold text-gray-800">How should we confirm it's yours?</legend>
+
+          <label class="flex items-start gap-3 rounded-lg border-2 border-gray-300 bg-white p-4">
+            <input type="radio" name="method" value="email" checked class="mt-1 h-6 w-6 shrink-0 accent-brand-blue" />
+            <span class="text-lg text-gray-800">
+              Email me a code <span class="font-normal text-gray-600">(instant)</span>
+              <span class="mt-1 block text-base text-gray-600">
+                {domain
+                  ? <>Use an email ending in <strong>@{domain}</strong>, or the email shown on this listing.</>
+                  : <>Use the email shown on this listing.</>}
+              </span>
+            </span>
+          </label>
+          <div id="claim-email-wrap" class="flex flex-col gap-1 pl-2">
+            <label class="text-base font-semibold text-gray-800" for="claim-email">Business email</label>
+            <input id="claim-email" type="email" autocomplete="email"
+              placeholder={domain ? `you@${domain}` : "you@yourcompany.com"} class={inputClass} />
+          </div>
+
+          <label class="flex items-start gap-3 rounded-lg border-2 border-gray-300 bg-white p-4">
+            <input type="radio" name="method" value="manual" class="mt-1 h-6 w-6 shrink-0 accent-brand-blue" />
+            <span class="text-lg text-gray-800">
+              Verify by phone instead
+              <span class="mt-1 block text-base text-gray-600">
+                For anyone without a company email. We call the number on this
+                listing to confirm, usually within 1 to 2 business days.
+              </span>
+            </span>
+          </label>
+          <div id="claim-note-wrap" class="hidden flex-col gap-1 pl-2" hidden>
+            <label class="text-base font-semibold text-gray-800" for="claim-note">
+              Anything that helps us confirm <span class="font-normal text-gray-600">(optional)</span>
+            </label>
+            <textarea id="claim-note" rows="3" maxlength="1000"
+              placeholder="For example, your license number or the best time to call."
+              class="rounded-lg border-2 border-gray-300 bg-white px-4 py-2 text-lg text-gray-900 focus:border-brand-blue"></textarea>
+          </div>
+        </fieldset>
+
+        <Turnstile />
+
+        <button id="claim-submit" type="submit"
+          class="tap-target rounded-lg bg-brand-blue px-6 text-lg font-semibold text-white hover:opacity-90">
+          Continue
+        </button>
+        <p id="claim-msg" class="hidden text-lg font-semibold text-brand-red-dark" role="alert"></p>
+      </form>
+
+      {/* Step 2b: enter the emailed code */}
+      <form id="claim-code-form" class="mt-6 hidden flex-col gap-4 rounded-xl border border-gray-200 bg-white p-6" hidden novalidate>
+        <h2 class="text-2xl font-bold text-brand-blue">Check your email</h2>
+        <p class="text-lg text-gray-800">
+          We sent a 6-digit code to <span id="claim-sent-to" class="font-semibold"></span>.
+          It expires in 15 minutes. Check your spam folder if you don't see it.
+        </p>
+        <label class="text-lg font-semibold text-gray-800" for="claim-code">Code</label>
+        <input id="claim-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+          class={`${inputClass} tracking-[0.4em]`} />
+        <button id="claim-verify" type="submit"
+          class="tap-target rounded-lg bg-brand-blue px-6 text-lg font-semibold text-white hover:opacity-90">
+          Verify
+        </button>
+        <p id="claim-code-msg" class="hidden text-lg font-semibold text-brand-red-dark" role="alert"></p>
+        <p class="text-base text-gray-700">
+          <button id="claim-restart" type="button" class="text-brand-blue underline">Send a new code</button>
+          or
+          <button id="claim-to-manual" type="button" class="text-brand-blue underline">verify by phone instead</button>.
+        </p>
+      </form>
+
+      {/* Step 3: outcomes */}
+      <div id="claim-approved" class="mt-6 hidden rounded-xl border border-green-200 bg-green-50 p-6" hidden>
+        <h2 class="text-2xl font-bold text-green-800">You manage this profile</h2>
+        <p class="mt-2 text-lg text-gray-800">
+          {business.name} is linked to your account. Need something changed on
+          the listing? <a href="/contact" class="text-brand-blue underline">Send us the update</a>.
+        </p>
+        <p class="mt-4 flex flex-wrap gap-4 text-lg">
+          <a href="/account" class="text-brand-blue underline">Go to your account</a>
+          <a href={`/badge/?b=${business.slug}`} class="text-brand-blue underline">Get your badge</a>
+        </p>
+      </div>
+
+      <div id="claim-pending" class="mt-6 hidden rounded-xl border border-gray-200 bg-white p-6" hidden>
+        <h2 class="text-2xl font-bold text-brand-blue">Request received</h2>
+        <p id="claim-pending-reason" class="mt-2 hidden text-lg text-gray-800" hidden></p>
+        <p class="mt-2 text-lg text-gray-800">
+          We will confirm by calling {business.phone ? <strong>{business.phone}</strong> : "the business"},
+          usually within 1 to 2 business days, and email you when it's approved.
+          You can check the status on <a href="/account" class="text-brand-blue underline">your account</a>.
+        </p>
+      </div>
+
+      <p id="claim-unavailable" class="mt-6 hidden text-lg text-gray-800" hidden>
+        Online claiming is not switched on yet. Please <a href="/contact" class="text-brand-blue underline">contact us</a>
+        and we will set it up for you.
       </p>
-    </form>
+    </div>
+    )}
 
-    <p class="mt-6">
+    <p class="mt-8">
       <a href={`/business/${business.slug}`} class="text-brand-blue underline">
         Back to {business.name}
       </a>
     </p>
-    </>
-    )}
   </section>
 
   <SiteFooter slot="footer" />
 </BaseLayout>
+
+<script>
+  import { getSupabase, isConfigured, setAuthFlag } from "../../../lib/supabaseClient";
+  import { turnstileToken } from "../../../lib/turnstile";
+
+  const app = document.getElementById("claim-app");
+
+  function show(el: HTMLElement | null, flex = false): void {
+    if (!el) return;
+    el.hidden = false;
+    el.classList.remove("hidden");
+    if (flex) el.classList.add("flex");
+  }
+  function hideEl(el: HTMLElement | null): void {
+    if (!el) return;
+    el.hidden = true;
+    el.classList.add("hidden");
+    el.classList.remove("flex");
+  }
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  async function run(): Promise<void> {
+    if (!app) return;
+    const businessId = app.dataset.businessId!;
+    const claimPath = app.dataset.claimPath!;
+    const loadingEl = $("claim-loading");
+
+    if (!isConfigured()) {
+      hideEl(loadingEl);
+      return show($("claim-unavailable"));
+    }
+    const supabase = getSupabase()!;
+    const { data: sess } = await supabase.auth.getSession();
+    const user = sess.session?.user;
+    hideEl(loadingEl);
+
+    if (!user) {
+      // Signup may send a confirmation email; bring them back here after it.
+      $("claim-signup-link").addEventListener("click", () => {
+        try { localStorage.setItem("st_post_login_next", claimPath); } catch { /* ignore */ }
+      });
+      return show($("claim-login"));
+    }
+    setAuthFlag(user.email ?? "account");
+
+    async function call(body: Record<string, unknown>): Promise<{ ok: boolean; data: any }> {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      try {
+        const res = await fetch("/.netlify/functions/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token ?? ""}` },
+          body: JSON.stringify(body),
+        });
+        return { ok: res.ok, data: await res.json().catch(() => ({})) };
+      } catch {
+        return { ok: false, data: { error: "Network error. Please try again." } };
+      }
+    }
+
+    const form = $<HTMLFormElement>("claim-form");
+    const codeForm = $<HTMLFormElement>("claim-code-form");
+    const msg = $("claim-msg");
+    const codeMsg = $("claim-code-msg");
+    const submitBtn = $<HTMLButtonElement>("claim-submit");
+    let claimId = "";
+
+    function err(el: HTMLElement, text: string): void {
+      el.textContent = text;
+      show(el);
+    }
+    function outcome(data: any): void {
+      hideEl(form);
+      hideEl(codeForm);
+      if (data.status === "approved") return show($("claim-approved"));
+      if (data.reason) {
+        $("claim-pending-reason").textContent = data.reason;
+        show($("claim-pending-reason"));
+      }
+      show($("claim-pending"));
+    }
+    function method(): string {
+      return (form.querySelector<HTMLInputElement>('input[name="method"]:checked')?.value) || "email";
+    }
+    function syncMethod(): void {
+      const manual = method() === "manual";
+      (manual ? hideEl : (el: HTMLElement) => show(el, true))($("claim-email-wrap"));
+      (manual ? (el: HTMLElement) => show(el, true) : hideEl)($("claim-note-wrap"));
+      submitBtn.textContent = manual ? "Request phone verification" : "Email me a code";
+    }
+    form.querySelectorAll('input[name="method"]').forEach((r) => r.addEventListener("change", syncMethod));
+    syncMethod();
+
+    function backToForm(manual: boolean): void {
+      hideEl(codeForm);
+      hideEl(codeMsg);
+      if (manual) form.querySelector<HTMLInputElement>('input[value="manual"]')!.checked = true;
+      syncMethod();
+      show(form, true);
+      // Turnstile tokens are single-use; get a fresh one for the next submit.
+      (window as any).turnstile?.reset?.();
+    }
+    $("claim-restart").addEventListener("click", () => backToForm(false));
+    $("claim-to-manual").addEventListener("click", () => backToForm(true));
+
+    $("claim-account").textContent = user.email ?? "your account";
+    show(form, true);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideEl(msg);
+      const name = $<HTMLInputElement>("claim-name").value.trim();
+      const phone = $<HTMLInputElement>("claim-phone").value.trim();
+      const email = $<HTMLInputElement>("claim-email").value.trim();
+      if (!name || !phone) return err(msg, "Please enter your name and phone number.");
+      if (method() === "email" && !email) return err(msg, "Please enter your business email.");
+
+      submitBtn.disabled = true;
+      const label = submitBtn.textContent;
+      submitBtn.textContent = "Sending…";
+      const { ok, data } = await call({
+        action: "start",
+        business_id: businessId,
+        method: method(),
+        email,
+        name,
+        phone,
+        role: $<HTMLSelectElement>("claim-role").value,
+        note: $<HTMLTextAreaElement>("claim-note").value.trim(),
+        "cf-turnstile-response": turnstileToken(form),
+      });
+      submitBtn.disabled = false;
+      submitBtn.textContent = label;
+      (window as any).turnstile?.reset?.();
+      if (!ok) return err(msg, data.error || "Something went wrong. Please try again.");
+      if (data.status === "pending_code") {
+        claimId = data.claim_id;
+        $("claim-sent-to").textContent = data.sent_to;
+        hideEl(form);
+        show(codeForm, true);
+        $<HTMLInputElement>("claim-code").focus();
+        return;
+      }
+      outcome(data);
+    });
+
+    codeForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideEl(codeMsg);
+      const code = $<HTMLInputElement>("claim-code").value.replace(/\D/g, "");
+      if (code.length !== 6) return err(codeMsg, "Enter the 6-digit code from the email.");
+      const btn = $<HTMLButtonElement>("claim-verify");
+      btn.disabled = true;
+      btn.textContent = "Checking…";
+      const { ok, data } = await call({ action: "verify", claim_id: claimId, code });
+      btn.disabled = false;
+      btn.textContent = "Verify";
+      if (!ok) return err(codeMsg, data.error || "Something went wrong. Please try again.");
+      outcome(data);
+    });
+  }
+
+  run();
+</script>
