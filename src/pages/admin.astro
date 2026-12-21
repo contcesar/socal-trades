@@ -41,9 +41,17 @@ const refData = JSON.stringify({
       </div>
       <p id="rebuild-msg" class="mt-2 hidden text-base" role="status"></p>
 
+      <div id="pending-banner" class="mt-4 hidden rounded-xl border-2 border-yellow-300 bg-yellow-50 p-4" role="status" hidden>
+        <p class="text-lg font-semibold text-gray-900">Waiting for your review</p>
+        <ul class="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-lg">
+          <li id="pending-biz-item" hidden><button id="pending-biz-btn" type="button" class="text-brand-blue underline"></button></li>
+          <li id="pending-claims-item" hidden><button id="pending-claims-btn" type="button" class="text-brand-blue underline"></button></li>
+        </ul>
+      </div>
+
       <nav class="mt-6 flex flex-wrap gap-2 border-b border-gray-200" aria-label="Admin sections">
-        <button data-tab="businesses" class="admin-tab tap-target border-b-4 border-brand-blue px-4 text-lg font-semibold text-brand-blue">Businesses</button>
-        <button data-tab="claims" class="admin-tab tap-target border-b-4 border-transparent px-4 text-lg font-semibold text-gray-600">Claims</button>
+        <button data-tab="businesses" class="admin-tab tap-target border-b-4 border-brand-blue px-4 text-lg font-semibold text-brand-blue">Businesses<span id="tab-count-businesses" class="ml-2 hidden rounded-full bg-brand-red-dark px-2 text-sm text-white" hidden></span></button>
+        <button data-tab="claims" class="admin-tab tap-target border-b-4 border-transparent px-4 text-lg font-semibold text-gray-600">Claims<span id="tab-count-claims" class="ml-2 hidden rounded-full bg-brand-red-dark px-2 text-sm text-white" hidden></span></button>
         <button data-tab="subscribers" class="admin-tab tap-target border-b-4 border-transparent px-4 text-lg font-semibold text-gray-600">Subscribers</button>
       </nav>
 
@@ -345,6 +353,8 @@ const refData = JSON.stringify({
     }
 
     async function loadBusinesses(): Promise<void> {
+      // Publishing, hiding or deleting a draft changes the pending count.
+      refreshPending();
       let q = supabase.from("businesses").select("*").order("updated_at", { ascending: false });
       const f = statusFilter.value;
       if (f) q = supabase.from("businesses").select("*").eq("status", f).order("updated_at", { ascending: false });
@@ -619,20 +629,109 @@ const refData = JSON.stringify({
     });
 
     // --- claims ---
+    const CLAIM_STATUS: Record<string, string> = {
+      pending_review: "Needs review",
+      pending_code: "Code sent, not entered",
+      approved: "Approved",
+      rejected: "Rejected",
+    };
     async function loadClaims(): Promise<void> {
       const list = document.getElementById("claims-list")!;
-      const { data, error } = await supabase.from("claims").select("*").order("created_at", { ascending: false });
+      const { data, error } = await supabase
+        .from("claims")
+        .select("id,email,method,status,domain_matched,claimant_name,claimant_role,claimant_phone,note,created_at,business:businesses(name,slug,phone,website)")
+        .order("created_at", { ascending: false });
       if (error) {
         list.innerHTML = `<p class="text-lg text-brand-red-dark">${esc(error.message)}</p>`;
         return;
       }
-      const rows = (data || [])
-        .map(
-          (c: any) => `<tr class="border-b border-gray-200"><td class="py-2 pr-3">${esc(c.email)}</td><td class="py-2 pr-3">${c.domain_matched ? "Domain match" : "No match"}</td><td class="py-2 pr-3">${c.verified ? "Verified" : "Unverified"}</td><td class="py-2 text-gray-600">${esc((c.created_at || "").slice(0, 10))}</td></tr>`,
-        )
+      // Claims waiting on an admin first, then everything else by date.
+      const sorted = (data || []).sort(
+        (a: any, b: any) => Number(b.status === "pending_review") - Number(a.status === "pending_review"),
+      );
+      const rows = sorted
+        .map((c: any) => {
+          const b = c.business || {};
+          const how = c.method === "manual"
+            ? "Phone check"
+            : `Email code (${c.domain_matched ? "website domain" : "listing email"})`;
+          const actions = c.status === "pending_review"
+            ? `<button data-approve="${esc(c.id)}" class="mr-3 text-green-700 underline">Approve</button><button data-reject="${esc(c.id)}" class="text-brand-red-dark underline">Reject</button>`
+            : "";
+          return `<tr class="border-b border-gray-200 align-top ${c.status === "pending_review" ? "bg-yellow-50" : ""}">
+            <td class="py-2 pr-3"><a href="/business/${esc(b.slug)}" class="text-brand-blue underline">${esc(b.name)}</a><div class="text-base text-gray-600">Listing phone: ${esc(b.phone || "none")}</div></td>
+            <td class="py-2 pr-3">${esc(c.claimant_name || "")}${c.claimant_role ? ` <span class="text-gray-600">(${esc(c.claimant_role)})</span>` : ""}<div class="text-base text-gray-600">${esc(c.email)}${c.claimant_phone ? ` · ${esc(c.claimant_phone)}` : ""}</div>${c.note ? `<div class="text-base text-gray-700">“${esc(c.note)}”</div>` : ""}</td>
+            <td class="py-2 pr-3">${esc(how)}</td>
+            <td class="py-2 pr-3">${esc(CLAIM_STATUS[c.status] || c.status)}</td>
+            <td class="py-2 pr-3 text-gray-600">${esc((c.created_at || "").slice(0, 10))}</td>
+            <td class="py-2 whitespace-nowrap">${actions}</td>
+          </tr>`;
+        })
         .join("");
-      list.innerHTML = `<table class="w-full text-left text-lg"><thead><tr class="border-b-2 border-gray-300 text-base text-gray-600"><th class="py-2 pr-3">Email</th><th class="py-2 pr-3">Domain</th><th class="py-2 pr-3">Verified</th><th class="py-2">Created</th></tr></thead><tbody>${rows || `<tr><td class="py-3 text-gray-600" colspan="4">No claims yet.</td></tr>`}</tbody></table>`;
+      list.innerHTML = `<table class="w-full text-left text-lg"><thead><tr class="border-b-2 border-gray-300 text-base text-gray-600"><th class="py-2 pr-3">Business</th><th class="py-2 pr-3">Claimant</th><th class="py-2 pr-3">Method</th><th class="py-2 pr-3">Status</th><th class="py-2 pr-3">Created</th><th class="py-2">Actions</th></tr></thead><tbody>${rows || `<tr><td class="py-3 text-gray-600" colspan="6">No claims yet.</td></tr>`}</tbody></table>`;
+
+      const review = async (id: string, decision: "approve" | "reject") => {
+        if (decision === "reject" && !confirm("Reject this claim? The claimant is emailed.")) return;
+        const { data: sess } = await supabase.auth.getSession();
+        const res = await fetch("/.netlify/functions/claim-review", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sess.session?.access_token ?? ""}`,
+          },
+          body: JSON.stringify({ claim_id: id, decision }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) alert(`Could not ${decision} the claim: ${body.error || res.status}`);
+        await Promise.all([loadClaims(), refreshPending()]);
+      };
+      list.querySelectorAll<HTMLElement>("[data-approve]").forEach((b) =>
+        b.addEventListener("click", () => review(b.dataset.approve!, "approve")),
+      );
+      list.querySelectorAll<HTMLElement>("[data-reject]").forEach((b) =>
+        b.addEventListener("click", () => review(b.dataset.reject!, "reject")),
+      );
     }
+
+    // --- pending review indicator ---
+    // Drafts are new company submissions (the public form always creates them
+    // as drafts); claims in pending_review are waiting on a phone check.
+    function setCount(id: string, n: number): void {
+      const el = document.getElementById(id)!;
+      el.textContent = String(n);
+      el.hidden = n === 0;
+      el.classList.toggle("hidden", n === 0);
+    }
+    async function refreshPending(): Promise<void> {
+      const [biz, claims] = await Promise.all([
+        supabase.from("businesses").select("id", { count: "exact", head: true }).eq("status", "draft"),
+        supabase.from("claims").select("id", { count: "exact", head: true }).eq("status", "pending_review"),
+      ]);
+      const nBiz = biz.count ?? 0;
+      const nClaims = claims.count ?? 0;
+      setCount("tab-count-businesses", nBiz);
+      setCount("tab-count-claims", nClaims);
+      const bizItem = document.getElementById("pending-biz-item")!;
+      const claimsItem = document.getElementById("pending-claims-item")!;
+      bizItem.hidden = nBiz === 0;
+      claimsItem.hidden = nClaims === 0;
+      document.getElementById("pending-biz-btn")!.textContent =
+        `${nBiz} new ${nBiz === 1 ? "company" : "companies"} to review`;
+      document.getElementById("pending-claims-btn")!.textContent =
+        `${nClaims} ${nClaims === 1 ? "claim" : "claims"} to review`;
+      const banner = document.getElementById("pending-banner")!;
+      banner.hidden = nBiz + nClaims === 0;
+      banner.classList.toggle("hidden", nBiz + nClaims === 0);
+      try { localStorage.setItem("st_admin_pending", String(nBiz + nClaims)); } catch { /* ignore */ }
+    }
+    document.getElementById("pending-biz-btn")!.addEventListener("click", () => {
+      document.querySelector<HTMLElement>('.admin-tab[data-tab="businesses"]')!.click();
+      statusFilter.value = "draft";
+      loadBusinesses();
+    });
+    document.getElementById("pending-claims-btn")!.addEventListener("click", () => {
+      document.querySelector<HTMLElement>('.admin-tab[data-tab="claims"]')!.click();
+    });
 
     // --- rebuild ---
     const rebuildMsg = document.getElementById("rebuild-msg")!;

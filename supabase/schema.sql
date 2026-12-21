@@ -112,6 +112,30 @@ create table if not exists claims (
 
 create index if not exists claims_business_idx on claims(business_id);
 
+-- Claim workflow columns on already-created tables (no-op fresh). A claim is
+-- tied to the signed-in account that made it and resolves one of two ways:
+--   method 'email'  -> a 6-digit code sent to an address at the business's
+--                      website domain (or the email on the listing); entering
+--                      it approves the claim instantly.
+--   method 'manual' -> anyone else (personal email, no website). An admin
+--                      confirms by phone and approves or rejects in /admin.
+-- status: 'pending_code' | 'pending_review' | 'approved' | 'rejected'.
+-- code_hash is an HMAC of the code; the code itself is never stored.
+alter table claims add column if not exists user_id        uuid references auth.users(id) on delete cascade;
+alter table claims add column if not exists method         text not null default 'email';
+alter table claims add column if not exists status         text not null default 'pending_code';
+alter table claims add column if not exists code_hash      text;
+alter table claims add column if not exists attempts       integer not null default 0;
+alter table claims add column if not exists claimant_name  text;
+alter table claims add column if not exists claimant_role  text;
+alter table claims add column if not exists claimant_phone text;
+alter table claims add column if not exists note           text;
+alter table claims add column if not exists reviewed_at    timestamptz;
+alter table claims add column if not exists reviewed_by    uuid references auth.users(id);
+
+create index if not exists claims_user_idx   on claims(user_id);
+create index if not exists claims_status_idx on claims(status);
+
 -- ---------------------------------------------------------------------------
 -- Subscribers (double opt-in email list)
 -- ---------------------------------------------------------------------------
