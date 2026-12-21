@@ -64,6 +64,8 @@ export interface Business {
    * means claimable (the default); false hides the claim option.
    */
   claimable?: boolean;
+  /** When the listing was approved (last set to published). Set by a DB trigger. */
+  published_at?: string | null;
   claimed_by: string | null;
   claimed_at: string | null;
   created_at: string;

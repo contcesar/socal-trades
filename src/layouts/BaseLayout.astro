@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import BackToTop from "../components/BackToTop.astro";
 
 interface Props {
   title: string;
@@ -54,6 +55,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site).href;
       <slot />
     </main>
     <slot name="footer" />
+    <BackToTop />
 
     <script>
       // Site-wide bookmarks, stored per-visitor in localStorage. Any element

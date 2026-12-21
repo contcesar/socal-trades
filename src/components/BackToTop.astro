@@ -1,0 +1,40 @@
+---
+// Floating "back to top" arrow. Fades in once the visitor has scrolled well
+// down the page and scrolls smoothly to the top when tapped.
+---
+
+<button
+  id="back-to-top"
+  type="button"
+  aria-label="Back to top"
+  class="fixed bottom-5 right-5 z-40 flex h-12 w-12 translate-y-3 items-center justify-center rounded-full bg-brand-blue text-white opacity-0 shadow-lg ring-2 ring-white transition duration-200 pointer-events-none hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+  tabindex="-1"
+>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
+</button>
+
+<script>
+  const btn = document.getElementById("back-to-top") as HTMLButtonElement | null;
+  if (btn) {
+    let shown = false;
+    const update = () => {
+      // About a screen down on long pages; past the middle on shorter ones, so
+      // reaching the footer always shows it. Pages that barely scroll skip it.
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      const threshold = Math.max(200, Math.min(window.innerHeight * 0.8, maxScroll * 0.5));
+      const show = window.scrollY > threshold;
+      if (show === shown) return;
+      shown = show;
+      btn.classList.toggle("opacity-0", !show);
+      btn.classList.toggle("translate-y-3", !show);
+      btn.classList.toggle("pointer-events-none", !show);
+      btn.tabIndex = show ? 0 : -1;
+    };
+    window.addEventListener("scroll", update, { passive: true });
+    update();
+    btn.addEventListener("click", () => {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    });
+  }
+</script>
