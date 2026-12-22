@@ -15,8 +15,8 @@ const pct = rating != null ? Math.max(0, Math.min(100, (rating / 5) * 100)) : 0;
 {
   rating != null &&
     (full ? (
-      <span class={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 ${className}`}>
-        <span class="relative inline-block text-3xl leading-none" aria-hidden="true">
+      <span class={`flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug ${className}`}>
+        <span class="relative inline-block text-[1.3em] leading-none" aria-hidden="true">
           <span class="tracking-[0.1em] text-gray-300">★★★★★</span>
           <span
             class="absolute inset-0 overflow-hidden tracking-[0.1em] text-amber-500"
@@ -25,10 +25,12 @@ const pct = rating != null ? Math.max(0, Math.min(100, (rating / 5) * 100)) : 0;
             ★★★★★
           </span>
         </span>
-        <span class="font-semibold text-gray-900">{rating.toFixed(1)}</span>
-        {count != null && count > 0 && (
-          <span class="text-gray-500">({count} reviews)</span>
-        )}
+        <span class="whitespace-nowrap">
+          <span class="font-semibold text-gray-900">{rating.toFixed(1)}</span>
+          {count != null && count > 0 && (
+            <span class="ml-1 text-gray-500">({count} reviews)</span>
+          )}
+        </span>
         <span class="sr-only">
           {rating} out of 5{count ? `, ${count} reviews` : ""}
         </span>
