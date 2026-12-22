@@ -1,0 +1,648 @@
+---
+// Site-wide chat helper. No AI model and no server: it reads the same
+// /businesses.json index the search page uses, works out the trade and city a
+// visitor is asking about, and answers with matching companies. Requests to add
+// a business, get verified or reach a person get the site's phone and email.
+import { getTrades } from "../lib/data";
+
+const PHONE_DISPLAY = "(844) 764-1584";
+const PHONE_TEL = "+18447641584";
+const EMAIL = "socaltradesnet@gmail.com";
+
+const trades = (await getTrades()).map((t) => ({ slug: t.slug, name: t.name }));
+const chatData = JSON.stringify({ trades, phoneDisplay: PHONE_DISPLAY, phoneTel: PHONE_TEL, email: EMAIL });
+---
+
+<div id="chat-root">
+  <button
+    id="chat-launcher"
+    type="button"
+    aria-controls="chat-panel"
+    aria-expanded="false"
+    aria-label="Open the help chat"
+    class="fixed bottom-5 right-5 z-50 inline-flex h-14 items-center gap-2 rounded-full bg-brand-blue px-4 text-lg font-semibold text-white shadow-lg ring-2 ring-white hover:bg-brand-blue/90 sm:px-5"
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-7 w-7 shrink-0" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path><path d="M8 12h.01M12 12h.01M16 12h.01"></path></svg>
+    <span class="hidden sm:inline">Need help?</span>
+  </button>
+
+  <section
+    id="chat-panel"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="chat-title"
+    hidden
+    class="fixed inset-x-3 bottom-3 z-50 flex h-[78vh] max-h-[640px] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[600px] sm:w-[400px]"
+  >
+    <header class="flex items-center gap-3 bg-brand-blue px-4 py-3 text-white">
+      <img src="/favicon.svg" alt="" class="hidden h-9 w-9 shrink-0 rounded-full ring-2 ring-white sm:block" />
+      <div class="min-w-0 flex-1">
+        <h2 id="chat-title" class="whitespace-nowrap text-base font-bold leading-tight sm:text-lg">How can we help?</h2>
+        <p class="truncate text-sm text-white/85">SoCal Trades</p>
+      </div>
+      <button id="chat-reset" type="button" class="rounded-full px-2 py-1 text-sm text-white/90 underline hover:text-white" title="Start over">Restart</button>
+      <button id="chat-close" type="button" aria-label="Close the help chat" class="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-white/15">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" class="h-6 w-6" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
+    </header>
+
+    <div id="chat-log" role="log" aria-live="polite" class="flex-1 space-y-3 overflow-y-auto bg-brand-cream px-4 py-4"></div>
+
+    <div id="chat-chips" class="flex flex-wrap gap-2 border-t border-gray-200 bg-white px-3 pt-3"></div>
+
+    <form id="chat-form" class="flex items-center gap-2 bg-white p-3">
+      <label for="chat-input" class="sr-only">Type your question</label>
+      <input
+        id="chat-input"
+        type="text"
+        autocomplete="off"
+        maxlength="200"
+        placeholder="e.g. electrician in Riverside"
+        class="min-w-0 flex-1 rounded-full border-2 border-gray-300 px-4 py-2.5 text-base text-gray-900 focus:border-brand-blue focus:outline-none"
+      />
+      <button type="submit" aria-label="Send" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-blue text-white hover:bg-brand-blue/90">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+      </button>
+    </form>
+  </section>
+
+  <script type="application/json" id="chat-data" set:html={chatData} />
+</div>
+
+<script>
+  interface Item {
+    id: string;
+    name: string;
+    slug: string;
+    trade: string;
+    tradeName: string;
+    secondaryTradeNames: string[];
+    city: string;
+    county: string;
+    serviceAreas: string[];
+    keywords: string[];
+    shortDescription: string;
+    rating: number | null;
+    reviewCount: number | null;
+    photo: string | null;
+  }
+  interface Msg {
+    role: "bot" | "user";
+    html: string;
+  }
+
+  const data = JSON.parse(document.getElementById("chat-data")!.textContent || "{}") as {
+    trades: { slug: string; name: string }[];
+    phoneDisplay: string;
+    phoneTel: string;
+    email: string;
+  };
+  const tradeName = new Map(data.trades.map((t) => [t.slug, t.name]));
+
+  const launcher = document.getElementById("chat-launcher") as HTMLButtonElement;
+  const panel = document.getElementById("chat-panel") as HTMLElement;
+  const log = document.getElementById("chat-log") as HTMLElement;
+  const chips = document.getElementById("chat-chips") as HTMLElement;
+  const form = document.getElementById("chat-form") as HTMLFormElement;
+  const input = document.getElementById("chat-input") as HTMLInputElement;
+
+  const STORE = "st_chat";
+  let msgs: Msg[] = [];
+  let index: Item[] | null = null;
+  let loading: Promise<Item[]> | null = null;
+
+  const esc = (s: string) =>
+    s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  const norm = (s: string) =>
+    ` ${s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim()} `;
+
+  // ---------- Matching ----------
+
+  // How commercial customers describe the work, mapped to trade slugs. A
+  // trailing * means "starts with"; otherwise the whole word must match
+  // (plurals allowed). When several terms match, the longest one wins, so
+  // "fire sprinkler" beats "sprinkler" and "roof leak" beats "leak".
+  // Entries for a slug the site doesn't list are skipped below.
+  const SYNONYMS: [string, string][] = [
+    // Plumbing
+    ["plumb*", "plumbing"], ["leak*", "plumbing"], ["water leak", "plumbing"], ["pipe", "plumbing"], ["piping", "plumbing"], ["repipe*", "plumbing"],
+    ["drain*", "plumbing"], ["sewer*", "plumbing"], ["clog*", "plumbing"], ["backflow", "plumbing"], ["grease trap", "plumbing"], ["grease interceptor", "plumbing"],
+    ["water heater", "plumbing"], ["boiler", "plumbing"], ["hydro jet*", "plumbing"], ["jetting", "plumbing"], ["restroom", "plumbing"], ["toilet", "plumbing"],
+    // Electrical
+    ["electric*", "electrical"], ["wiring", "electrical"], ["rewire", "electrical"], ["breaker", "electrical"], ["outlet", "electrical"],
+    ["panel upgrade", "electrical"], ["electrical panel", "electrical"], ["switchgear", "electrical"], ["transformer", "electrical"], ["three phase", "electrical"], ["3 phase", "electrical"],
+    ["lighting", "electrical"], ["led retrofit", "electrical"], ["lighting retrofit", "electrical"], ["parking lot light*", "electrical"], ["pole light*", "electrical"],
+    // HVAC
+    ["ac", "hvac"], ["a c", "hvac"], ["air condition*", "hvac"], ["hvac", "hvac"], ["commercial hvac", "hvac"], ["heating", "hvac"], ["cooling", "hvac"],
+    ["rooftop unit", "hvac"], ["rtu", "hvac"], ["package unit", "hvac"], ["chiller", "hvac"], ["heat pump", "hvac"], ["mini split", "hvac"], ["furnace", "hvac"],
+    ["duct*", "hvac"], ["ventilation", "hvac"], ["exhaust fan", "hvac"], ["refrigeration", "hvac"], ["walk in cooler", "hvac"], ["mechanical contractor", "hvac"], ["thermostat", "hvac"],
+    // Roofing
+    ["roof*", "roofing"], ["roof leak", "roofing"], ["reroof*", "roofing"], ["re roof", "roofing"], ["flat roof", "roofing"], ["tpo", "roofing"], ["single ply", "roofing"],
+    ["built up roof", "roofing"], ["torch down", "roofing"], ["modified bitumen", "roofing"], ["roof coating", "roofing"], ["metal roof", "roofing"], ["shingle", "roofing"],
+    // General contractor
+    ["gc", "general-contractor"], ["general contractor", "general-contractor"], ["tenant improvement", "general-contractor"], ["ti", "general-contractor"],
+    ["build out", "general-contractor"], ["buildout", "general-contractor"], ["remodel*", "general-contractor"], ["renovat*", "general-contractor"],
+    ["ground up", "general-contractor"], ["commercial construction", "general-contractor"], ["construction company", "general-contractor"], ["builder", "general-contractor"],
+    ["office remodel", "general-contractor"], ["retail build*", "general-contractor"], ["restaurant build*", "general-contractor"], ["warehouse build*", "general-contractor"],
+    // Landscaping
+    ["landscap*", "landscaping"], ["landscape maintenance", "landscaping"], ["grounds maintenance", "landscaping"], ["groundskeep*", "landscaping"],
+    ["tree*", "landscaping"], ["lawn", "landscaping"], ["mow*", "landscaping"], ["gardener", "landscaping"],
+    // Painting
+    ["paint*", "painting"], ["painter", "painting"], ["repaint", "painting"], ["coating*", "painting"], ["epoxy", "painting"], ["elastomeric", "painting"], ["stucco", "painting"], ["graffiti", "painting"],
+    // Concrete & masonry
+    ["concrete", "concrete-masonry"], ["masonry", "concrete-masonry"], ["mason", "concrete-masonry"], ["brick", "concrete-masonry"], ["block wall", "concrete-masonry"], ["cmu", "concrete-masonry"],
+    ["slab", "concrete-masonry"], ["sidewalk", "concrete-masonry"], ["curb", "concrete-masonry"], ["curb and gutter", "concrete-masonry"], ["flatwork", "concrete-masonry"],
+    ["tilt up", "concrete-masonry"], ["rebar", "concrete-masonry"], ["ada ramp", "concrete-masonry"], ["retaining wall", "concrete-masonry"], ["stone", "concrete-masonry"],
+    // Generators
+    ["generator*", "generator-services"], ["genset", "generator-services"], ["backup power", "generator-services"], ["standby power", "generator-services"],
+    ["transfer switch", "generator-services"], ["ats", "generator-services"], ["load bank", "generator-services"],
+    // Scaffolding
+    ["scaffold*", "scaffolding"], ["swing stage", "scaffolding"], ["shoring", "scaffolding"],
+    // Excavation
+    ["excavat*", "excavation-services"], ["grading", "excavation-services"], ["earthwork", "excavation-services"], ["dirt work", "excavation-services"],
+    ["trench*", "excavation-services"], ["site prep*", "excavation-services"], ["land clearing", "excavation-services"],
+    // Restoration
+    ["restoration", "restoration-services"], ["flood*", "restoration-services"], ["water damage", "restoration-services"], ["fire damage", "restoration-services"],
+    ["smoke damage", "restoration-services"], ["mold", "restoration-services"], ["mould", "restoration-services"], ["asbestos", "restoration-services"],
+    ["abatement", "restoration-services"], ["remediation", "restoration-services"], ["disaster", "restoration-services"],
+    // Utility contractors
+    ["utility", "utility-contractors"], ["utilities", "utility-contractors"], ["underground", "utility-contractors"], ["dry utilit*", "utility-contractors"],
+    ["wet utilit*", "utility-contractors"], ["water main", "utility-contractors"], ["sewer main", "utility-contractors"], ["storm drain", "utility-contractors"],
+    ["directional drill*", "utility-contractors"], ["hdd", "utility-contractors"], ["boring", "utility-contractors"], ["conduit", "utility-contractors"],
+    // Paving
+    ["asphalt", "paving"], ["paving", "paving"], ["pave", "paving"], ["blacktop", "paving"], ["sealcoat*", "paving"], ["seal coat*", "paving"],
+    ["parking lot", "paving"], ["striping", "paving"], ["parking lot striping", "paving"], ["pothole", "paving"], ["pothole repair", "paving"],
+    ["speed bump", "paving"], ["crack seal*", "paving"], ["crack fill*", "paving"],
+    // Site services
+    ["porta potty", "site-services"], ["porta potti*", "site-services"], ["porta john", "site-services"], ["portable toilet", "site-services"], ["portable restroom", "site-services"],
+    ["temporary fenc*", "site-services"], ["temp fenc*", "site-services"], ["fence rental", "site-services"], ["fenc*", "site-services"],
+    ["hand wash station", "site-services"], ["site services", "site-services"], ["job site toilet", "site-services"],
+    // Dump truck hauling
+    ["dump truck", "dump-truck-hauling"], ["haul*", "dump-truck-hauling"], ["trucking", "dump-truck-hauling"], ["dirt export", "dump-truck-hauling"],
+    ["export dirt", "dump-truck-hauling"], ["dirt import", "dump-truck-hauling"], ["fill dirt", "dump-truck-hauling"], ["import fill", "dump-truck-hauling"],
+    ["base rock", "dump-truck-hauling"], ["aggregate", "dump-truck-hauling"], ["gravel", "dump-truck-hauling"], ["super 10", "dump-truck-hauling"], ["transfer truck", "dump-truck-hauling"],
+    // Crane service
+    ["crane*", "crane-service"], ["boom truck", "crane-service"], ["rigging", "crane-service"], ["rigger", "crane-service"], ["hoist*", "crane-service"], ["hvac lift", "crane-service"],
+    // ADU
+    ["adu", "adu-builders"], ["garage conversion", "adu-builders"], ["granny flat", "adu-builders"], ["casita", "adu-builders"], ["accessory dwelling", "adu-builders"],
+    // Seismic & foundation
+    ["seismic*", "seismic-retrofit-foundation"], ["retrofit*", "seismic-retrofit-foundation"], ["soft story", "seismic-retrofit-foundation"], ["earthquake", "seismic-retrofit-foundation"],
+    ["foundation*", "seismic-retrofit-foundation"], ["underpin*", "seismic-retrofit-foundation"],
+    // Fire hardening & brush clearance
+    ["brush clear*", "fire-hardening"], ["brush removal", "fire-hardening"], ["weed abatement", "fire-hardening"], ["weed clear*", "fire-hardening"],
+    ["defensible space", "fire-hardening"], ["fuel modification", "fire-hardening"], ["fuel mod", "fire-hardening"], ["fire break*", "fire-hardening"], ["firebreak*", "fire-hardening"], ["ember vent*", "fire-hardening"],
+    // Drought-tolerant landscaping & irrigation
+    ["drought*", "drought-tolerant-landscaping"], ["xeriscap*", "drought-tolerant-landscaping"], ["irrigation", "drought-tolerant-landscaping"], ["sprinkler", "drought-tolerant-landscaping"],
+    ["drip system", "drought-tolerant-landscaping"], ["turf removal", "drought-tolerant-landscaping"], ["turf replacement", "drought-tolerant-landscaping"],
+    ["artificial turf", "drought-tolerant-landscaping"], ["synthetic turf", "drought-tolerant-landscaping"], ["smart controller", "drought-tolerant-landscaping"], ["recycled water", "drought-tolerant-landscaping"],
+    // EV chargers
+    ["ev", "ev-charger-installation"], ["ev charg*", "ev-charger-installation"], ["ev station", "ev-charger-installation"], ["charging station", "ev-charger-installation"],
+    ["electric vehicle", "ev-charger-installation"], ["car charger", "ev-charger-installation"], ["tesla charger", "ev-charger-installation"], ["fleet charging", "ev-charger-installation"], ["level 2 charger", "ev-charger-installation"],
+    // Demolition
+    ["demo", "demolition"], ["demolition", "demolition"], ["demolish*", "demolition"], ["tear down", "demolition"], ["teardown", "demolition"],
+    ["interior demo", "demolition"], ["soft demo", "demolition"], ["strip out", "demolition"], ["selective demo", "demolition"],
+    // Framing & carpentry
+    ["framing", "framing-carpentry"], ["framer", "framing-carpentry"], ["carpent*", "framing-carpentry"], ["drywall", "framing-carpentry"], ["metal stud*", "framing-carpentry"],
+    ["millwork", "framing-carpentry"], ["finish carpentry", "framing-carpentry"], ["rough carpentry", "framing-carpentry"], ["casework", "framing-carpentry"],
+    // Structural steel & welding
+    ["steel", "structural-steel-welding"], ["structural steel", "structural-steel-welding"], ["weld*", "structural-steel-welding"], ["fabricat*", "structural-steel-welding"],
+    ["metal fab*", "structural-steel-welding"], ["ironwork*", "structural-steel-welding"], ["iron work*", "structural-steel-welding"], ["misc metal*", "structural-steel-welding"],
+    ["miscellaneous metal*", "structural-steel-welding"], ["railing*", "structural-steel-welding"], ["mezzanine", "structural-steel-welding"], ["steel beam", "structural-steel-welding"],
+    // Fire sprinklers & fire protection
+    ["fire sprinkler*", "fire-protection"], ["fire protection", "fire-protection"], ["fire alarm*", "fire-protection"], ["fire suppression", "fire-protection"],
+    ["fire extinguisher*", "fire-protection"], ["standpipe", "fire-protection"], ["hood suppression", "fire-protection"], ["kitchen hood", "fire-protection"],
+    ["fire inspection*", "fire-protection"], ["five year cert*", "fire-protection"], ["5 year cert*", "fire-protection"], ["sprinkler fitter", "fire-protection"], ["fire riser", "fire-protection"],
+    // Low voltage
+    ["low voltage", "low-voltage"], ["security camera*", "low-voltage"], ["camera*", "low-voltage"], ["cctv", "low-voltage"], ["surveillance", "low-voltage"],
+    ["access control", "low-voltage"], ["alarm*", "low-voltage"], ["security system", "low-voltage"], ["data cabl*", "low-voltage"], ["network*", "low-voltage"],
+    ["cabling", "low-voltage"], ["structured cabling", "low-voltage"], ["fiber", "low-voltage"], ["fiber optic*", "low-voltage"], ["ethernet", "low-voltage"],
+    ["wifi", "low-voltage"], ["av", "low-voltage"], ["audio visual", "low-voltage"], ["audiovisual", "low-voltage"], ["intercom", "low-voltage"], ["paging system", "low-voltage"],
+    // Concrete pumping
+    ["concrete pump*", "concrete-pumping"], ["pump truck", "concrete-pumping"], ["line pump", "concrete-pumping"], ["boom pump", "concrete-pumping"],
+    // Saw cutting & core drilling
+    ["saw cut*", "saw-cutting-core-drilling"], ["sawcut*", "saw-cutting-core-drilling"], ["core drill*", "saw-cutting-core-drilling"], ["coring", "saw-cutting-core-drilling"],
+    ["concrete cutting", "saw-cutting-core-drilling"], ["wall saw*", "saw-cutting-core-drilling"], ["slab saw*", "saw-cutting-core-drilling"], ["wire saw*", "saw-cutting-core-drilling"],
+    ["gpr scan*", "saw-cutting-core-drilling"], ["concrete scan*", "saw-cutting-core-drilling"],
+    // Roll-off dumpsters
+    ["dumpster*", "roll-off-dumpsters"], ["roll off*", "roll-off-dumpsters"], ["rolloff*", "roll-off-dumpsters"], ["debris box*", "roll-off-dumpsters"], ["bin rental", "roll-off-dumpsters"],
+    ["trash bin", "roll-off-dumpsters"], ["debris", "roll-off-dumpsters"], ["junk removal", "roll-off-dumpsters"], ["construction waste", "roll-off-dumpsters"],
+    // Equipment rental
+    ["equipment rental", "equipment-rental"], ["rent equipment", "equipment-rental"], ["scissor lift*", "equipment-rental"], ["boom lift*", "equipment-rental"],
+    ["aerial lift*", "equipment-rental"], ["man lift*", "equipment-rental"], ["forklift*", "equipment-rental"], ["telehandler*", "equipment-rental"], ["skid steer*", "equipment-rental"],
+    ["bobcat", "equipment-rental"], ["backhoe", "equipment-rental"], ["mini excavator rental", "equipment-rental"], ["excavator rental", "equipment-rental"], ["light tower*", "equipment-rental"],
+    // Land surveying
+    ["survey*", "land-surveying"], ["surveyor*", "land-surveying"], ["topo", "land-surveying"], ["topographic", "land-surveying"], ["alta", "land-surveying"],
+    ["boundary", "land-surveying"], ["staking", "land-surveying"], ["construction staking", "land-surveying"], ["lot line", "land-surveying"], ["elevation cert*", "land-surveying"],
+    // Traffic control
+    ["traffic control", "traffic-control"], ["traffic", "traffic-control"], ["flagger*", "traffic-control"], ["flagging", "traffic-control"], ["lane closure*", "traffic-control"],
+    ["road closure*", "traffic-control"], ["street closure*", "traffic-control"], ["traffic plan*", "traffic-control"], ["k rail", "traffic-control"], ["barricade*", "traffic-control"], ["arrow board*", "traffic-control"],
+    // SWPPP & erosion control
+    ["swppp", "swppp-erosion-control"], ["swpp", "swppp-erosion-control"], ["erosion*", "swppp-erosion-control"], ["silt fenc*", "swppp-erosion-control"], ["storm water", "swppp-erosion-control"],
+    ["stormwater", "swppp-erosion-control"], ["bmp", "swppp-erosion-control"], ["wattle*", "swppp-erosion-control"], ["hydroseed*", "swppp-erosion-control"], ["sediment", "swppp-erosion-control"], ["qsp", "swppp-erosion-control"], ["qsd", "swppp-erosion-control"],
+    // Hydro-excavation & potholing
+    ["hydro excavat*", "hydro-excavation"], ["hydrovac*", "hydro-excavation"], ["hydro vac*", "hydro-excavation"], ["vacuum excavat*", "hydro-excavation"], ["vac truck*", "hydro-excavation"],
+    ["potholing", "hydro-excavation"], ["daylighting", "hydro-excavation"], ["utility locat*", "hydro-excavation"], ["locate utilities", "hydro-excavation"],
+  ];
+
+  type Term = { re: RegExp; slug: string; len: number };
+  const termOf = (phrase: string, slug: string): Term => {
+    const prefix = phrase.endsWith("*");
+    const p = (prefix ? phrase.slice(0, -1) : phrase).replace(/[^a-z0-9 ]/g, "");
+    const pat = prefix ? p : `${p}(?:s|es)?(?= )`;
+    return { re: new RegExp(` ${pat}`), slug, len: p.length };
+  };
+  const singular = (w: string) => w.replace(/ies$/, "y").replace(/(?<!s)s$/, "");
+  const TERMS: Term[] = [
+    // Skip any synonym whose trade isn't on the site, so a stale entry
+    // can never point visitors at a missing category.
+    ...SYNONYMS.filter(([, s]) => tradeName.has(s)).map(([p, s]) => termOf(p, s)),
+    // Each trade's own name, e.g. "crane service", "land surveying".
+    ...data.trades.flatMap((t) => {
+      const base = norm(t.name.replace(/\(.*?\)/g, "")).trim();
+      const forms = new Set([base, base.split(" ").map(singular).join(" ")]);
+      return [...forms].filter(Boolean).map((f) => termOf(f, t.slug));
+    }),
+  ];
+
+  function detectTrade(text: string): string | null {
+    let best: Term | null = null;
+    for (const t of TERMS) if (t.re.test(text) && (!best || t.len > best.len)) best = t;
+    return best?.slug ?? null;
+  }
+
+  let places: { name: string; key: string }[] = [];
+  let counties: string[] = [];
+  const cityCounty = new Map<string, string>();
+  // Some listings have keywords ("excavation", "electrical repair") saved as
+  // service areas; those aren't places, so they're left out here.
+  const isPlace = (a: string) => {
+    const k = norm(a);
+    return k.trim().split(" ").length <= 4 && !/ county /.test(k) && !detectTrade(k);
+  };
+  function buildPlaces(items: Item[]) {
+    const set = new Set<string>();
+    items.forEach((i) => {
+      set.add(i.city);
+      if (i.city && i.county && !cityCounty.has(norm(i.city))) cityCounty.set(norm(i.city), i.county);
+      i.serviceAreas.filter(isPlace).forEach((a) => set.add(a));
+    });
+    places = [...set]
+      .filter(Boolean)
+      .map((name) => ({ name, key: norm(name) }))
+      .sort((a, b) => b.key.length - a.key.length);
+    counties = [...new Set(items.map((i) => i.county).filter(Boolean))];
+  }
+
+  function detectPlace(text: string): { city?: string; county?: string } {
+    for (const c of counties) if (text.includes(norm(`${c} county`))) return { county: c };
+    for (const p of places) if (text.includes(p.key)) return { city: p.name };
+    return {};
+  }
+
+  // A company named in the message, e.g. "the key man" or "e1 garage doors".
+  const nameKey = (s: string) => norm(s).replace(/ (the|inc|llc|co|corp|company) /g, " ").replace(/ (the|inc|llc|co|corp|company) /g, " ");
+  function findNamed(items: Item[], text: string): Item | null {
+    const t = nameKey(text);
+    let best: Item | null = null;
+    let len = 0;
+    for (const i of items) {
+      const k = nameKey(i.name);
+      if (k.trim().length >= 5 && t.includes(k) && k.length > len) {
+        best = i;
+        len = k.length;
+      }
+    }
+    return best;
+  }
+
+  // A company covering a whole county ("Orange County" as a service area)
+  // serves every city in it.
+  const coversCounty = (i: Item, county: string) =>
+    i.county === county || i.serviceAreas.some((a) => norm(a) === norm(`${county} county`));
+  const serves = (i: Item, city: string) => {
+    if (norm(i.city) === norm(city) || i.serviceAreas.some((a) => norm(a) === norm(city))) return true;
+    const county = cityCounty.get(norm(city));
+    return !!county && i.serviceAreas.some((a) => norm(a) === norm(`${county} county`));
+  };
+  const inTrade = (i: Item, slug: string) =>
+    i.trade === slug || i.secondaryTradeNames.includes(tradeName.get(slug) ?? "");
+  const rank = (a: Item, b: Item) => score(b) - score(a);
+  const score = (i: Item) => (i.rating ?? 0) * Math.log10((i.reviewCount ?? 0) + 10);
+
+  // Words in the message that aren't trade terms, places or filler, checked
+  // against company names within the trade.
+  async function pinNamed(pool: Item[], text: string): Promise<Item | null> {
+    let rest = text;
+    for (const t of TERMS) rest = rest.replace(new RegExp(t.re.source + "\\w*", "g"), " ");
+    for (const c of counties) rest = rest.replace(norm(`${c} county`), " ");
+    for (const p of places) if (rest.includes(p.key)) rest = rest.replace(p.key, " ");
+    const q = rest.trim().split(" ").filter((w) => w.length >= 4 && !STOP.has(w)).join(" ");
+    if (!q || !pool.length) return null;
+    const { default: Fuse } = await import("fuse.js");
+    const hit = new Fuse(pool, { includeScore: true, threshold: 0.2, ignoreLocation: true, keys: ["name"] }).search(q)[0];
+    return hit && (hit.score ?? 1) < 0.1 ? hit.item : null;
+  }
+
+  // ---------- Rendering ----------
+
+  function cardHtml(i: Item): string {
+    const thumb = i.photo
+      ? `<img src="${esc(i.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'block h-full w-full bg-brand-blue/15'}))" class="h-full w-full object-cover" />`
+      : `<span class="block h-full w-full bg-brand-blue/15"></span>`;
+    const rating =
+      i.rating != null
+        ? `<span class="whitespace-nowrap"><span class="text-amber-500">★</span> ${i.rating.toFixed(1)}${i.reviewCount ? ` <span class="text-gray-500">(${i.reviewCount})</span>` : ""}</span>`
+        : "";
+    return `<a href="/business/${esc(i.slug)}" class="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-2 hover:border-brand-blue">
+      <span class="block h-14 w-14 shrink-0 overflow-hidden rounded-lg">${thumb}</span>
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-base font-bold text-gray-900">${esc(i.name)}</span>
+        <span class="block truncate text-sm text-gray-600">${esc(i.tradeName)} · ${esc(i.city)}</span>
+        <span class="block text-sm text-gray-800">${rating}</span>
+      </span>
+    </a>`;
+  }
+
+  const btn = (href: string, label: string, primary = false) =>
+    `<a href="${esc(href)}" class="inline-flex items-center rounded-full px-4 py-2 text-base font-semibold ${
+      primary ? "bg-brand-blue text-white hover:bg-brand-blue/90" : "border-2 border-brand-blue text-brand-blue hover:bg-brand-blue hover:text-white"
+    }">${esc(label)}</a>`;
+
+  const mailto = (subject: string, body: string) =>
+    `mailto:${data.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  function render() {
+    log.innerHTML = msgs
+      .map((m) =>
+        m.role === "user"
+          ? `<div class="flex justify-end"><p class="max-w-[85%] rounded-2xl rounded-br-sm bg-brand-blue px-4 py-2 text-base text-white">${m.html}</p></div>`
+          : `<div class="max-w-[92%] space-y-2 rounded-2xl rounded-bl-sm bg-white px-4 py-3 text-base text-gray-900 shadow-sm">${m.html}</div>`,
+      )
+      .join("");
+    log.scrollTop = log.scrollHeight;
+    save();
+  }
+
+  function save() {
+    try {
+      sessionStorage.setItem(STORE, JSON.stringify({ open: !panel.hidden, msgs: msgs.slice(-40) }));
+    } catch {
+      /* storage blocked */
+    }
+  }
+
+  const QUICK = ["Find a pro", "Add my business", "Get verified", "Contact us"];
+  function setChips(list: string[] = QUICK) {
+    chips.innerHTML = list
+      .map(
+        (c) =>
+          `<button type="button" data-chip="${esc(c)}" class="rounded-full border border-brand-blue/40 bg-brand-blue/5 px-3 py-1.5 text-sm font-semibold text-brand-blue hover:bg-brand-blue hover:text-white">${esc(c)}</button>`,
+      )
+      .join("");
+  }
+
+  const bot = (html: string) => {
+    msgs.push({ role: "bot", html });
+    render();
+  };
+
+  // ---------- Replies ----------
+
+  const contactLine = () =>
+    `<p>Call or text <a class="font-semibold text-brand-blue underline" href="tel:${data.phoneTel}">${data.phoneDisplay}</a>, or email <a class="font-semibold text-brand-blue underline break-all" href="mailto:${data.email}">${data.email}</a>.</p>`;
+
+  function greet() {
+    bot(
+      `<p>Hi! I can help you find commercial trades companies across Southern California.</p>
+       <p>Tell me what you need and where, like <em>"electrician in Riverside"</em> or <em>"parking lot striping Orange County"</em>.</p>
+       <p>Run a trades company? I can help you get listed or verified too.</p>`,
+    );
+  }
+
+  function replyAdd() {
+    bot(
+      `<p>We'd love to list your company. Send us your details and we'll add your free listing, usually within a few days.</p>
+       <p>Please include your company name, your trade, your city and the areas you cover, your license number if you have one, phone, and website.</p>
+       <div class="flex flex-wrap gap-2 pt-1">${btn(mailto("Add my company to SoCal Trades", "Company name:\nTrade:\nCity and service areas:\nContractor license # (if any):\nPhone:\nWebsite:\n"), "Email us", true)}${btn(`tel:${data.phoneTel}`, `Call ${data.phoneDisplay}`)}</div>`,
+    );
+  }
+
+  function replyVerify(listing: Item | null) {
+    const intro = listing
+      ? `<p>To verify <a class="font-semibold text-brand-blue underline" href="/business/${esc(listing.slug)}">${esc(listing.name)}</a>, get in touch and we'll confirm you run it with a quick phone check.</p>`
+      : `<p>To get your company's listing verified, get in touch and we'll confirm you run the company with a quick phone check.</p>`;
+    const link = listing ? `${location.origin}/business/${listing.slug}` : "";
+    bot(
+      `${intro}
+       <p>Once verified, you can keep your details up to date and add a "Find us on" badge to your website.</p>
+       <div class="flex flex-wrap gap-2 pt-1">${btn(mailto("Verify my SoCal Trades listing", `Company name:${listing ? ` ${listing.name}` : ""}\nListing link: ${link}\nMy name and role:\nBest phone to reach me:\n`), "Email us", true)}${btn(`tel:${data.phoneTel}`, `Call ${data.phoneDisplay}`)}</div>`,
+    );
+  }
+
+  function replyContact() {
+    bot(`<p>You can reach the SoCal Trades team directly.</p>${contactLine()}
+      <div class="flex flex-wrap gap-2 pt-1">${btn(`tel:${data.phoneTel}`, "Call us", true)}${btn(`mailto:${data.email}`, "Email us")}</div>`);
+  }
+
+  const STOP = new Set(
+    "i im i'm me my we our need needs want looking look find finding for a an the in near nearby around area someone somebody who can could to help with get please company companies pro pros professional contractor contractors service services best good top rated local some any is there do you have know recommend of and or on at by county city job site project work commercial".split(" "),
+  );
+
+  async function replySearch(raw: string) {
+    const items = await getIndex();
+    if (!items.length) {
+      bot(`<p>Sorry, I couldn't load the directory right now. You can <a class="font-semibold text-brand-blue underline" href="/search">search here</a> instead.</p>`);
+      return;
+    }
+    const text = norm(raw);
+    const named = findNamed(items, text);
+    if (named) {
+      bot(`<p>Here's ${esc(named.name)}:</p><div class="space-y-2">${cardHtml(named)}</div>`);
+      return;
+    }
+    const trade = detectTrade(text);
+    const place = detectPlace(text);
+    const where = place.city ?? (place.county ? `${place.county} County` : null);
+
+    if (trade) {
+      const name = tradeName.get(trade) ?? "pros";
+      const all = items.filter((i) => inTrade(i, trade)).sort(rank);
+      let list = all;
+      let note = "";
+      if (place.city) {
+        list = all.filter((i) => serves(i, place.city!));
+        if (!list.length) {
+          const county = cityCounty.get(norm(place.city));
+          const near = county ? all.filter((i) => coversCounty(i, county)) : [];
+          list = near.length ? near : all;
+          note = near.length
+            ? `<p>I don't have ${esc(name)} companies listed in ${esc(place.city)} yet. Here are the closest I found in ${esc(county!)} County:</p>`
+            : `<p>I don't have ${esc(name)} companies listed in or near ${esc(place.city)} yet. Here are others in Southern California:</p>`;
+        }
+      } else if (place.county) {
+        list = all.filter((i) => coversCounty(i, place.county!));
+        if (!list.length) {
+          list = all;
+          note = `<p>I don't have ${esc(name)} companies listed in ${esc(place.county)} County yet. Here are others in Southern California:</p>`;
+        }
+      }
+      if (!list.length) {
+        bot(`<p>I don't have any ${esc(name)} companies listed yet. Know a good one? Tell them to get listed, or reach us:</p>${contactLine()}`);
+        return;
+      }
+      // Leftover words may name a company ("atlas crane"): show it first.
+      const pinned = await pinNamed(all, text);
+      if (pinned) list = [pinned, ...list.filter((i) => i !== pinned)];
+      const head =
+        note ||
+        `<p>Here ${list.length === 1 ? "is the top" : `are the top ${Math.min(4, list.length)}`} ${esc(name)} ${list.length === 1 ? "company" : "companies"}${where ? ` serving ${esc(where)}` : ""}:</p>`;
+      const params = new URLSearchParams({ trade });
+      if (place.city && items.some((i) => i.city === place.city)) params.set("city", place.city);
+      const more =
+        list.length > 4
+          ? `<a class="inline-block pt-1 font-semibold text-brand-blue underline" href="/search?${params}">See all ${list.length} →</a>`
+          : "";
+      const tip = where ? "" : `<p class="text-sm text-gray-600">Tip: add your city to narrow it down.</p>`;
+      bot(`${head}<div class="space-y-2">${list.slice(0, 4).map(cardHtml).join("")}</div>${more}${tip}`);
+      return;
+    }
+
+    // No trade found: try a company name, e.g. "the key man".
+    const words = text.trim().split(" ").filter((w) => w && !STOP.has(w));
+    const placeWords = new Set(where ? norm(where).trim().split(" ") : []);
+    const q = words.filter((w) => !placeWords.has(w)).join(" ");
+    if (q.length >= 3) {
+      const { default: Fuse } = await import("fuse.js");
+      const fuse = new Fuse(items, { includeScore: true, threshold: 0.3, ignoreLocation: true, keys: [{ name: "name", weight: 3 }, { name: "keywords", weight: 1 }] });
+      const hits = fuse.search(q).filter((h) => (h.score ?? 1) < 0.3).slice(0, 4).map((h) => h.item);
+      if (hits.length) {
+        bot(`<p>Here's what I found:</p><div class="space-y-2">${hits.map(cardHtml).join("")}</div>`);
+        return;
+      }
+    }
+
+    if (where) {
+      bot(`<p>What kind of trade work do you need in ${esc(where)}? For example a general contractor, electrical, paving or HVAC.</p>`);
+      setChips(["General contractor", "Electrical", "Plumbing", "HVAC", "Roofing", "Paving"].map((t) => `${t} in ${where}`));
+      return;
+    }
+    bot(
+      `<p>I'm not sure which trade you need. Try something like <em>"tenant improvement in Irvine"</em> or <em>"crane service Los Angeles County"</em>, or <a class="font-semibold text-brand-blue underline" href="/#cat-heading">browse all trades</a>.</p>
+       <p>Or ask our team:</p>${contactLine()}`,
+    );
+  }
+
+  function getIndex(): Promise<Item[]> {
+    if (index) return Promise.resolve(index);
+    loading ??= fetch("/businesses.json")
+      .then((r) => r.json())
+      .then((d: Item[]) => {
+        index = d;
+        buildPlaces(d);
+        return d;
+      })
+      .catch(() => []);
+    return loading;
+  }
+
+  const RX = {
+    verify: / (verif\w*|claim\w*|badge|i own|my listing|my profile|update my|edit my|owner of) /,
+    add: / (add|list|submit|register|join|include|get) (my |our )?(business|company|listing|shop) | get listed | list your company | add me /,
+    contact: / (contact|talk to|speak|human|real person|someone from|your team|call you|email you|phone number|reach you|support|customer service) /,
+    hello: /^ (hi|hello|hey|hiya|howdy|hola|good (morning|afternoon|evening)|yo)( there)? $/,
+    thanks: / (thanks|thank you|thx|ty|appreciate it|perfect|great|awesome) /,
+  };
+
+  async function handle(raw: string) {
+    const text = norm(raw);
+    if (text.trim() === "find a pro") {
+      bot(`<p>Sure! What trade do you need, and in which city? For example <em>"commercial HVAC in Ontario"</em>.</p>`);
+      return;
+    }
+    if (RX.verify.test(text)) {
+      const items = await getIndex();
+      let listing: Item | null = items.length ? findNamed(items, text) : null;
+      const q = text.replace(RX.verify, " ").trim().split(" ").filter((w) => w && !STOP.has(w) && !["verify", "verified", "get", "business", "listing"].includes(w)).join(" ");
+      if (!listing && q.length >= 3 && items.length) {
+        const { default: Fuse } = await import("fuse.js");
+        const hit = new Fuse(items, { includeScore: true, threshold: 0.25, keys: ["name"] }).search(q)[0];
+        if (hit && (hit.score ?? 1) < 0.2) listing = hit.item;
+      }
+      replyVerify(listing);
+      return;
+    }
+    if (RX.add.test(text)) return replyAdd();
+    if (RX.hello.test(text)) {
+      bot(`<p>Hi there! What can I help you find today?</p>`);
+      return;
+    }
+    if (RX.contact.test(text) && !detectTrade(text)) return replyContact();
+    if (RX.thanks.test(text) && text.trim().split(" ").length <= 4) {
+      bot(`<p>You're welcome! Anything else I can help with?</p>`);
+      return;
+    }
+    await replySearch(raw);
+  }
+
+  async function send(raw: string) {
+    const t = raw.trim().slice(0, 200);
+    if (!t) return;
+    msgs.push({ role: "user", html: esc(t) });
+    render();
+    setChips();
+    await handle(t);
+  }
+
+  // ---------- Open / close ----------
+
+  function open() {
+    panel.hidden = false;
+    launcher.hidden = true;
+    launcher.setAttribute("aria-expanded", "true");
+    if (!msgs.length) greet();
+    else render();
+    getIndex();
+    save();
+    if (window.matchMedia("(min-width: 640px)").matches) input.focus();
+  }
+  function close() {
+    panel.hidden = true;
+    launcher.hidden = false;
+    launcher.setAttribute("aria-expanded", "false");
+    save();
+    launcher.focus();
+  }
+
+  launcher.addEventListener("click", open);
+  document.getElementById("chat-close")!.addEventListener("click", close);
+  document.getElementById("chat-reset")!.addEventListener("click", () => {
+    msgs = [];
+    setChips();
+    greet();
+  });
+  panel.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+  });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = input.value;
+    input.value = "";
+    send(v);
+  });
+  chips.addEventListener("click", (e) => {
+    const c = (e.target as HTMLElement).closest<HTMLElement>("[data-chip]");
+    if (c?.dataset.chip) send(c.dataset.chip);
+  });
+
+  // Restore the conversation when the visitor moves between pages.
+  setChips();
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORE) || "null");
+    if (saved?.msgs?.length) {
+      msgs = saved.msgs;
+      if (saved.open) open();
+    }
+  } catch {
+    /* ignore */
+  }
+</script>
