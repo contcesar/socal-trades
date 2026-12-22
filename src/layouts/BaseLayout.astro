@@ -39,7 +39,9 @@ const canonical = new URL(Astro.url.pathname, Astro.site).href;
       gtag("config", "G-ZYB5WD6W50");
     </script>
 
-    <link rel="icon" href="/socal-trades.png" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>{title}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex, follow" />}
