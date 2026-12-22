@@ -1,6 +1,7 @@
 ---
 import "../styles/global.css";
 import BackToTop from "../components/BackToTop.astro";
+import ChatWidget from "../components/ChatWidget.astro";
 
 interface Props {
   title: string;
@@ -58,6 +59,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site).href;
     </main>
     <slot name="footer" />
     <BackToTop />
+    <ChatWidget />
 
     <script>
       // Site-wide bookmarks, stored per-visitor in localStorage. Any element

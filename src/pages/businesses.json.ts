@@ -35,6 +35,7 @@ export const GET: APIRoute = async () => {
     shortDescription: b.short_description,
     rating: b.rating ?? null,
     reviewCount: b.review_count ?? null,
+    photo: b.photo_urls?.[0] ?? null,
   }));
 
   return new Response(JSON.stringify(index), {
