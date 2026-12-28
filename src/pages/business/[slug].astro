@@ -69,6 +69,11 @@ const description = business.short_description;
 // the visible rating comes from Google Business Profile, which Google's policy
 // does not allow in our structured data.
 const jsonLd = graph([businessSchema(business)]);
+// "+16266244897" -> "(626) 624-4897" for the Call button; other formats as-is.
+const phoneDigits = (business.phone ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+const phoneDisplay = phoneDigits.length === 10
+  ? `(${phoneDigits.slice(0, 3)}) ${phoneDigits.slice(3, 6)}-${phoneDigits.slice(6)}`
+  : business.phone ?? "";
 ---
 
 <BaseLayout title={title} description={description}>
@@ -122,10 +127,10 @@ const jsonLd = graph([businessSchema(business)]);
       )
     }
 
-    <header class="mt-4 flex items-start gap-4">
+    <header class="mt-4 flex items-start gap-3 sm:gap-4">
       {
         business.logo_url ? (
-          <span class="mt-1 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-white p-1">
+          <span class="mt-1 flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-white p-1 sm:h-16 sm:w-16">
             <img
               src={business.logo_url}
               alt={`${business.name} logo`}
@@ -135,21 +140,21 @@ const jsonLd = graph([businessSchema(business)]);
           </span>
         ) : (
           <span class="mt-1 shrink-0 text-brand-red-dark">
-            <TradeIcon icon={trade?.icon ?? "wrench"} class="h-12 w-12" />
+            <TradeIcon icon={trade?.icon ?? "wrench"} class="h-10 w-10 sm:h-12 sm:w-12" />
           </span>
         )
       }
       <div class="min-w-0 flex-1">
-        <h1 class="text-3xl sm:text-4xl font-bold text-brand-blue break-words">
+        <h1 class="text-2xl font-bold leading-tight text-brand-blue break-words sm:text-4xl">
           {business.name}
         </h1>
-        <p class="mt-1 text-lg text-gray-700">
+        <p class="mt-1.5 text-base leading-snug text-gray-700 sm:text-lg">
           {trade?.name}{" "}&middot; {business.city}, {business.county} County
         </p>
-        <RatingBadge rating={business.rating} count={business.review_count} full class="mt-2 text-lg" />
+        <RatingBadge rating={business.rating} count={business.review_count} full class="mt-2 text-base sm:text-lg" />
         {
           business.rating != null && (
-            <p class="mt-1 text-sm text-gray-500">
+            <p class="mt-1 text-sm leading-snug text-gray-500">
               Rating from company{" "}
               {googleUrl ? (
                 <a
@@ -181,10 +186,11 @@ const jsonLd = graph([businessSchema(business)]);
         business.phone && (
           <a
             href={`tel:${business.phone}`}
-            class="tap-target flex flex-1 items-center justify-center gap-2 rounded-lg bg-brand-blue px-6 text-lg font-semibold text-white hover:opacity-90"
+            aria-label={`Call ${business.name}${phoneDisplay ? ` at ${phoneDisplay}` : ""}`}
+            class="tap-target flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-brand-blue px-6 text-lg font-semibold text-white hover:opacity-90"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5 shrink-0" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg>
-            Call {business.name}
+            {phoneDisplay ? `Call ${phoneDisplay}` : "Call now"}
           </a>
         )
       }
@@ -192,7 +198,8 @@ const jsonLd = graph([businessSchema(business)]);
         business.email && (
           <a
             href={`mailto:${business.email}`}
-            class="tap-target flex flex-1 items-center justify-center gap-2 rounded-lg bg-brand-red-dark px-6 text-lg font-semibold text-white hover:opacity-90"
+            aria-label={`Email ${business.name}`}
+            class="tap-target flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-brand-red-dark px-6 text-lg font-semibold text-white hover:opacity-90"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5 shrink-0" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg>
             Email
