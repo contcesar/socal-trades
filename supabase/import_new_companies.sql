@@ -1,7 +1,9 @@
 -- SoCal Trades: 117 new companies from SoCal_Trades_New_Companies_Media.csv.
--- All rows import as status='draft'; review and publish each in the admin.
--- Safe to re-run: a company is skipped if its slug, phone number or Google
--- place id is already in the table. Generated, not hand-written.
+-- All rows import as status='published'. If this file was already run when it
+-- imported drafts, running it again publishes those drafts.
+-- Safe to re-run: a company is not added twice if its slug, phone number or
+-- Google place id is already in the table. Generated, not hand-written.
+-- Rebuild the site afterwards (admin > Rebuild) so the listings appear.
 with new_rows (slug, name, trade, secondary_trades, keywords, city, county, address, phone, email, website, google_place_id, google_url, short_description, logo_url, photo_urls) as (values
   ('a-j-duct-cleaning', 'A&J Duct Cleaning', 'industrial-cleaning', '{}'::text[], ARRAY['Industrial duct cleaning']::text[], 'Los Angeles', 'Los Angeles', NULL, '(323) 787-0788', 'info@ajductcleaning.com', 'https://ajductcleaning.com/', 'ChIJhflDtbzFwoARwlag_2qjFSQ', 'https://www.google.com/maps/search/?api=1&query=A%26J+Duct+Cleaning+Los+Angeles+CA&query_place_id=ChIJhflDtbzFwoARwlag_2qjFSQ', 'Industrial production-area, plant-room and warehouse exhaust and ventilation duct cleaning.', 'https://ajductcleaning.com/wp-content/uploads/2026/09/aj-logo.png', ARRAY['https://ajductcleaning.com/wp-content/uploads/2026/09/hero-couple-clean.jpg']::text[]),
   ('adams-services', 'Adams Services', 'industrial-cleaning', '{}'::text[], ARRAY['Industrial tank cleaning']::text[], 'Gardena', 'Los Angeles', '406 E Alondra Blvd, Gardena, CA 90248', '(310) 523-4430', NULL, 'https://www.adamsservices.com/', 'ChIJB_HLiu7KwoAR7dSCZEkOhno', 'https://www.google.com/maps/search/?api=1&query=Adams+Services+Gardena+CA&query_place_id=ChIJB_HLiu7KwoAR7dSCZEkOhno', 'Industrial storage and process tank cleaning including confined-space entry, sludge removal and decontamination.', 'https://images.squarespace-cdn.com/content/v1/6a7e3f23fa62ce76f2e6f645/1190df41-3e13-40ae-b9ca-ed07f1919300/Adams_new_logo-shadow__1_-removebg-preview.png', ARRAY['https://images.squarespace-cdn.com/content/v1/6a7e3f23fa62ce76f2e6f645/84492c9e-fb81-4e3a-8616-6b88eb62039d/jobsite_enhanced.jpg']::text[]),
@@ -123,7 +125,7 @@ with new_rows (slug, name, trade, secondary_trades, keywords, city, county, addr
 ),
 inserted as (
   insert into businesses (slug, name, trade, secondary_trades, keywords, city, county, address, phone, email, website, google_place_id, google_url, short_description, logo_url, photo_urls, status)
-  select n.slug, n.name, n.trade, n.secondary_trades, n.keywords, n.city, n.county, n.address, n.phone, n.email, n.website, n.google_place_id, n.google_url, n.short_description, n.logo_url, n.photo_urls, 'draft'
+  select n.slug, n.name, n.trade, n.secondary_trades, n.keywords, n.city, n.county, n.address, n.phone, n.email, n.website, n.google_place_id, n.google_url, n.short_description, n.logo_url, n.photo_urls, 'published'
   from new_rows n
   where not exists (
     select 1 from businesses b
@@ -134,9 +136,23 @@ inserted as (
   )
   on conflict (slug) do nothing
   returning slug
+),
+-- Drafts left by an earlier run of this file (same slug and phone).
+updated as (
+  update businesses b set status = 'published'
+  from new_rows n
+  where b.slug = n.slug
+    and b.status = 'draft'
+    and right(regexp_replace(coalesce(b.phone, ''), '\D', '', 'g'), 10)
+        = regexp_replace(n.phone, '\D', '', 'g')
+  returning b.slug
 )
--- Result: one row per company, showing whether it was added or skipped.
+-- Result: one row per company, showing what happened to it.
 select n.name, n.trade,
-       case when i.slug is null then 'skipped (already listed)' else 'added as draft' end as result
-from new_rows n left join inserted i on i.slug = n.slug
+       case when i.slug is not null then 'added and published'
+            when u.slug is not null then 'draft published'
+            else 'skipped (already listed)' end as result
+from new_rows n
+left join inserted i on i.slug = n.slug
+left join updated u on u.slug = n.slug
 order by result desc, n.name;
