@@ -52,4 +52,5 @@ export const TRADES: Trade[] = [
   { id: "t56", name: "Environmental Remediation", slug: "environmental-remediation", icon: "remediation", sort_order: 56 },
   { id: "t57", name: "Utility Locating & Concrete Scanning", slug: "utility-locating-scanning", icon: "radar", sort_order: 57 },
   { id: "t58", name: "Shotcrete & Gunite", slug: "shotcrete-gunite", icon: "shotcrete", sort_order: 58 },
+  { id: "t59", name: "Mobile Construction Security Cameras", slug: "mobile-security-cameras", icon: "camera-trailer", sort_order: 59 },
 ];

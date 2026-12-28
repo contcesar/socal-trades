@@ -40,6 +40,7 @@ const TRADE_SLUGS = new Set([
   "environmental-remediation",
   "utility-locating-scanning",
   "shotcrete-gunite",
+  "mobile-security-cameras",
 ]);
 
 const COUNTIES = new Set([

@@ -51,6 +51,7 @@ export const RELATED_TRADES: Record<string, string[]> = {
   "environmental-remediation": ["industrial-cleaning", "excavation-services", "dump-truck-hauling"],
   "utility-locating-scanning": ["hydro-excavation", "saw-cutting-core-drilling", "utility-contractors"],
   "shotcrete-gunite": ["concrete-pumping", "concrete-masonry", "ground-improvement"],
+  "mobile-security-cameras": ["low-voltage", "site-services", "equipment-rental"],
 };
 
 export function relatedTradeSlugs(slug: string): string[] {

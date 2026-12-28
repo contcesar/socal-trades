@@ -9,7 +9,7 @@ const businesses = await getPublishedBusinesses();
 const trades = await getTrades();
 const tradeMap = await getTradeMap();
 
-const cities = [...new Set(businesses.map((b) => b.city))].sort((a, b) =>
+const cities = [...new Set(businesses.map((b) => b.city).filter(Boolean))].sort((a, b) =>
   a.localeCompare(b),
 );
 
@@ -120,7 +120,7 @@ const description =
           <h3 class="block break-words text-lg font-bold leading-snug text-gray-900">${escapeHtml(item.name)}</h3>
           <p class="mt-1 flex items-center gap-1 text-base font-semibold text-brand-blue">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true"><path d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10z"></path><circle cx="12" cy="11" r="2.5"></circle></svg>
-            <span class="min-w-0 truncate">${escapeHtml(item.city)}</span>
+            <span class="min-w-0 truncate">${escapeHtml(item.city || `Serves ${item.county} County`)}</span>
           </p>
           <div class="mt-1 flex items-start justify-between gap-2">
             <p class="min-w-0 text-base text-gray-600">${escapeHtml(item.tradeName)} &middot; ${escapeHtml(item.county)} County</p>
