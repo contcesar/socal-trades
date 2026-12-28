@@ -79,7 +79,7 @@ import SiteFooter from "../components/SiteFooter.astro";
             <h3 class="text-lg font-bold leading-snug text-gray-900">${escapeHtml(item.name)}</h3>
             ${item.rating != null ? `<span class="mt-0.5 inline-flex shrink-0 items-center gap-1 text-base"><span class="text-amber-500">★</span><span class="font-semibold text-gray-900">${item.rating.toFixed(1)}</span>${item.reviewCount ? `<span class="text-gray-500">(${item.reviewCount})</span>` : ""}</span>` : ""}
           </div>
-          <p class="mt-0.5 text-base text-gray-600">${escapeHtml(item.tradeName)} &middot; ${escapeHtml(item.city)}, ${escapeHtml(item.county)} County</p>
+          <p class="mt-0.5 text-base text-gray-600">${escapeHtml(item.tradeName)} &middot; ${escapeHtml(item.city ? `${item.city}, ${item.county} County` : `Serves ${item.county} County`)}</p>
         </a>
       </article>`;
   }

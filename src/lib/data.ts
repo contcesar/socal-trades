@@ -171,7 +171,10 @@ export async function getCitiesForCounty(countySlug: string): Promise<CityRef[]>
   const byCity = new Map<string, CityRef>();
   for (const b of await published()) {
     if (b.county !== county.name) continue;
-    const slug = slugify(b.city);
+    const slug = slugify(b.city ?? "");
+    // Companies with no confirmed local office have a blank city; they appear on
+    // county pages only. An empty slug here would break the build.
+    if (!slug) continue;
     const existing = byCity.get(slug);
     if (existing) existing.count += 1;
     else byCity.set(slug, { name: b.city, slug, county, count: 1 });

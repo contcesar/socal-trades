@@ -89,6 +89,7 @@ export const TRADE_PLURAL: Record<string, string> = {
   "environmental-remediation": "Environmental Remediation Contractors",
   "utility-locating-scanning": "Utility Locating & Concrete Scanning Companies",
   "shotcrete-gunite": "Shotcrete & Gunite Contractors",
+  "mobile-security-cameras": "Mobile Construction Security Camera Companies",
 };
 
 /** People-plural display name for a trade, falling back to the category name. */

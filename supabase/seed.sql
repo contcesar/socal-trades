@@ -49,5 +49,6 @@ insert into trades (name, slug, icon, sort_order) values
   ('Dewatering & Bypass Pumping', 'dewatering-bypass-pumping', 'pump', 55),
   ('Environmental Remediation', 'environmental-remediation', 'remediation', 56),
   ('Utility Locating & Concrete Scanning', 'utility-locating-scanning', 'radar', 57),
-  ('Shotcrete & Gunite', 'shotcrete-gunite', 'shotcrete', 58)
+  ('Shotcrete & Gunite', 'shotcrete-gunite', 'shotcrete', 58),
+  ('Mobile Construction Security Cameras', 'mobile-security-cameras', 'camera-trailer', 59)
 on conflict (slug) do nothing;
