@@ -37,6 +37,20 @@ export const RELATED_TRADES: Record<string, string[]> = {
   "traffic-control": ["paving", "utility-contractors", "site-services"],
   "swppp-erosion-control": ["excavation-services", "land-surveying", "site-services"],
   "hydro-excavation": ["utility-contractors", "excavation-services", "saw-cutting-core-drilling"],
+  "deep-foundations": ["ground-improvement", "seismic-retrofit-foundation", "excavation-services"],
+  "ground-improvement": ["deep-foundations", "seismic-retrofit-foundation", "excavation-services"],
+  "trenchless-pipe-rehab": ["utility-contractors", "dewatering-bypass-pumping", "hydro-excavation"],
+  "industrial-cleaning": ["sandblasting-corrosion-protection", "industrial-mechanical", "environmental-remediation"],
+  "sandblasting-corrosion-protection": ["painting", "industrial-cleaning", "structural-steel-welding"],
+  "concrete-repair": ["concrete-masonry", "waterproofing-containment", "seismic-retrofit-foundation"],
+  "waterproofing-containment": ["concrete-repair", "roofing", "environmental-remediation"],
+  "industrial-mechanical": ["crane-service", "structural-steel-welding", "industrial-cleaning"],
+  "septic-systems": ["plumbing", "excavation-services", "well-drilling"],
+  "well-drilling": ["septic-systems", "dewatering-bypass-pumping", "excavation-services"],
+  "dewatering-bypass-pumping": ["utility-contractors", "trenchless-pipe-rehab", "excavation-services"],
+  "environmental-remediation": ["industrial-cleaning", "excavation-services", "dump-truck-hauling"],
+  "utility-locating-scanning": ["hydro-excavation", "saw-cutting-core-drilling", "utility-contractors"],
+  "shotcrete-gunite": ["concrete-pumping", "concrete-masonry", "ground-improvement"],
 };
 
 export function relatedTradeSlugs(slug: string): string[] {

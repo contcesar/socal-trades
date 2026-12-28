@@ -222,7 +222,6 @@ const chatData = JSON.stringify({ trades, phoneDisplay: PHONE_DISPLAY, phoneTel:
     // Saw cutting & core drilling
     ["saw cut*", "saw-cutting-core-drilling"], ["sawcut*", "saw-cutting-core-drilling"], ["core drill*", "saw-cutting-core-drilling"], ["coring", "saw-cutting-core-drilling"],
     ["concrete cutting", "saw-cutting-core-drilling"], ["wall saw*", "saw-cutting-core-drilling"], ["slab saw*", "saw-cutting-core-drilling"], ["wire saw*", "saw-cutting-core-drilling"],
-    ["gpr scan*", "saw-cutting-core-drilling"], ["concrete scan*", "saw-cutting-core-drilling"],
     // Roll-off dumpsters
     ["dumpster*", "roll-off-dumpsters"], ["roll off*", "roll-off-dumpsters"], ["rolloff*", "roll-off-dumpsters"], ["debris box*", "roll-off-dumpsters"], ["bin rental", "roll-off-dumpsters"],
     ["trash bin", "roll-off-dumpsters"], ["debris", "roll-off-dumpsters"], ["junk removal", "roll-off-dumpsters"], ["construction waste", "roll-off-dumpsters"],
@@ -241,7 +240,35 @@ const chatData = JSON.stringify({ trades, phoneDisplay: PHONE_DISPLAY, phoneTel:
     ["stormwater", "swppp-erosion-control"], ["bmp", "swppp-erosion-control"], ["wattle*", "swppp-erosion-control"], ["hydroseed*", "swppp-erosion-control"], ["sediment", "swppp-erosion-control"], ["qsp", "swppp-erosion-control"], ["qsd", "swppp-erosion-control"],
     // Hydro-excavation & potholing
     ["hydro excavat*", "hydro-excavation"], ["hydrovac*", "hydro-excavation"], ["hydro vac*", "hydro-excavation"], ["vacuum excavat*", "hydro-excavation"], ["vac truck*", "hydro-excavation"],
-    ["potholing", "hydro-excavation"], ["daylighting", "hydro-excavation"], ["utility locat*", "hydro-excavation"], ["locate utilities", "hydro-excavation"],
+    ["potholing", "hydro-excavation"], ["daylighting", "hydro-excavation"],
+    // Deep Foundations & Pile Drilling
+    ["caisson*", "deep-foundations"], ["drilled pier*", "deep-foundations"], ["drilled shaft*", "deep-foundations"], ["auger cast*", "deep-foundations"], ["pile", "deep-foundations"], ["piling", "deep-foundations"], ["pile driv*", "deep-foundations"], ["helical pier*", "deep-foundations"], ["helical pile*", "deep-foundations"], ["deep foundation*", "deep-foundations"],
+    // Ground Improvement & Slope Stabilization
+    ["jet grout*", "ground-improvement"], ["pressure grout*", "ground-improvement"], ["grouting", "ground-improvement"], ["soil stabiliz*", "ground-improvement"], ["slope stabiliz*", "ground-improvement"], ["ground anchor*", "ground-improvement"], ["tieback*", "ground-improvement"], ["tie back*", "ground-improvement"], ["rock bolt*", "ground-improvement"], ["rockfall*", "ground-improvement"], ["sinkhole*", "ground-improvement"], ["stone column*", "ground-improvement"], ["aggregate pier*", "ground-improvement"], ["soil mixing", "ground-improvement"], ["soil nail*", "ground-improvement"],
+    // Trenchless & Pipe Rehabilitation
+    ["trenchless", "trenchless-pipe-rehab"], ["microtunnel*", "trenchless-pipe-rehab"], ["micro tunnel*", "trenchless-pipe-rehab"], ["pipe ramming", "trenchless-pipe-rehab"], ["pipe jacking", "trenchless-pipe-rehab"], ["auger boring", "trenchless-pipe-rehab"], ["jack and bore", "trenchless-pipe-rehab"], ["manhole*", "trenchless-pipe-rehab"], ["culvert*", "trenchless-pipe-rehab"], ["storm drain rehab*", "trenchless-pipe-rehab"], ["storm drain repair", "trenchless-pipe-rehab"], ["pipe lining", "trenchless-pipe-rehab"], ["cipp", "trenchless-pipe-rehab"],
+    // Industrial Cleaning
+    ["industrial clean*", "industrial-cleaning"], ["tank clean*", "industrial-cleaning"], ["boiler tube*", "industrial-cleaning"], ["boiler clean*", "industrial-cleaning"], ["heat exchanger*", "industrial-cleaning"], ["hydroblast*", "industrial-cleaning"], ["hydro blast*", "industrial-cleaning"], ["industrial vacuum*", "industrial-cleaning"], ["vacuum service*", "industrial-cleaning"], ["duct clean*", "industrial-cleaning"], ["industrial duct*", "industrial-cleaning"], ["sludge removal", "industrial-cleaning"],
+    // Sandblasting & Corrosion Protection
+    ["sandblast*", "sandblasting-corrosion-protection"], ["sand blast*", "sandblasting-corrosion-protection"], ["abrasive blast*", "sandblasting-corrosion-protection"], ["media blast*", "sandblasting-corrosion-protection"], ["laser rust*", "sandblasting-corrosion-protection"], ["rust removal", "sandblasting-corrosion-protection"], ["corrosion*", "sandblasting-corrosion-protection"], ["cathodic*", "sandblasting-corrosion-protection"], ["industrial coating*", "sandblasting-corrosion-protection"],
+    // Concrete Repair & Structural Restoration
+    ["concrete repair*", "concrete-repair"], ["spall*", "concrete-repair"], ["concrete spall*", "concrete-repair"], ["epoxy inject*", "concrete-repair"], ["structural epoxy*", "concrete-repair"], ["crack inject*", "concrete-repair"], ["post tension*", "concrete-repair"], ["expansion joint*", "concrete-repair"], ["floor joint*", "concrete-repair"], ["joint repair", "concrete-repair"], ["joint filler", "concrete-repair"], ["bridge bearing*", "concrete-repair"], ["concrete restoration", "concrete-repair"],
+    // Waterproofing & Containment Lining
+    ["waterproof*", "waterproofing-containment"], ["vapor barrier*", "waterproofing-containment"], ["moisture barrier*", "waterproofing-containment"], ["secondary containment*", "waterproofing-containment"], ["containment", "waterproofing-containment"], ["liner", "waterproofing-containment"], ["geomembrane*", "waterproofing-containment"], ["landfill*", "waterproofing-containment"], ["pond lin*", "waterproofing-containment"], ["wastewater pond*", "waterproofing-containment"],
+    // Industrial Mechanical & Millwright
+    ["millwright*", "industrial-mechanical"], ["conveyor*", "industrial-mechanical"], ["refractory", "industrial-mechanical"], ["machinery moving", "industrial-mechanical"], ["machinery install*", "industrial-mechanical"], ["industrial mechanical", "industrial-mechanical"],
+    // Septic Systems
+    ["septic*", "septic-systems"], ["leach field*", "septic-systems"], ["leachfield*", "septic-systems"], ["leach line*", "septic-systems"], ["cesspool", "septic-systems"],
+    // Well Drilling
+    ["water well*", "well-drilling"], ["well drill*", "well-drilling"], ["well pump*", "well-drilling"], ["well service*", "well-drilling"], ["drill a well", "well-drilling"],
+    // Dewatering & Bypass Pumping
+    ["dewater*", "dewatering-bypass-pumping"], ["bypass pump*", "dewatering-bypass-pumping"], ["sewer bypass*", "dewatering-bypass-pumping"], ["groundwater", "dewatering-bypass-pumping"], ["pump rental", "dewatering-bypass-pumping"],
+    // Environmental Remediation
+    ["contaminat*", "environmental-remediation"], ["contaminated soil*", "environmental-remediation"], ["soil remediation", "environmental-remediation"], ["environmental remediation", "environmental-remediation"], ["environmental cleanup", "environmental-remediation"], ["hazmat", "environmental-remediation"], ["hazardous waste", "environmental-remediation"], ["soil removal", "environmental-remediation"],
+    // Utility Locating & Concrete Scanning
+    ["utility locat*", "utility-locating-scanning"], ["utility locating", "utility-locating-scanning"], ["private utility locat*", "utility-locating-scanning"], ["locate utilities", "utility-locating-scanning"], ["gpr", "utility-locating-scanning"], ["gpr scan*", "utility-locating-scanning"], ["ground penetrating radar", "utility-locating-scanning"], ["concrete scan*", "utility-locating-scanning"], ["concrete x ray*", "utility-locating-scanning"], ["concrete xray*", "utility-locating-scanning"], ["x ray", "utility-locating-scanning"],
+    // Shotcrete & Gunite
+    ["shotcrete*", "shotcrete-gunite"], ["gunite*", "shotcrete-gunite"],
   ];
 
   type Term = { re: RegExp; slug: string; len: number };

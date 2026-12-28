@@ -75,6 +75,20 @@ export const TRADE_PLURAL: Record<string, string> = {
   "traffic-control": "Traffic Control Companies",
   "swppp-erosion-control": "SWPPP & Erosion Control Contractors",
   "hydro-excavation": "Hydro-Excavation Contractors",
+  "deep-foundations": "Deep Foundation & Pile Drilling Contractors",
+  "ground-improvement": "Ground Improvement & Slope Stabilization Contractors",
+  "trenchless-pipe-rehab": "Trenchless & Pipe Rehabilitation Contractors",
+  "industrial-cleaning": "Industrial Cleaning Companies",
+  "sandblasting-corrosion-protection": "Sandblasting & Corrosion Protection Contractors",
+  "concrete-repair": "Concrete Repair & Structural Restoration Contractors",
+  "waterproofing-containment": "Waterproofing & Containment Lining Contractors",
+  "industrial-mechanical": "Industrial Mechanical & Millwright Contractors",
+  "septic-systems": "Septic System Contractors",
+  "well-drilling": "Well Drilling Contractors",
+  "dewatering-bypass-pumping": "Dewatering & Bypass Pumping Contractors",
+  "environmental-remediation": "Environmental Remediation Contractors",
+  "utility-locating-scanning": "Utility Locating & Concrete Scanning Companies",
+  "shotcrete-gunite": "Shotcrete & Gunite Contractors",
 };
 
 /** People-plural display name for a trade, falling back to the category name. */
