@@ -35,5 +35,19 @@ insert into trades (name, slug, icon, sort_order) values
   ('Land Surveying', 'land-surveying', 'tripod', 41),
   ('Traffic Control', 'traffic-control', 'cone', 42),
   ('SWPPP & Erosion Control', 'swppp-erosion-control', 'silt-fence', 43),
-  ('Hydro-Excavation & Potholing', 'hydro-excavation', 'hydro-vac', 44)
+  ('Hydro-Excavation & Potholing', 'hydro-excavation', 'hydro-vac', 44),
+  ('Deep Foundations & Pile Drilling', 'deep-foundations', 'drill-rig', 45),
+  ('Ground Improvement & Slope Stabilization', 'ground-improvement', 'slope', 46),
+  ('Trenchless & Pipe Rehabilitation', 'trenchless-pipe-rehab', 'pipe', 47),
+  ('Industrial Cleaning', 'industrial-cleaning', 'spray', 48),
+  ('Sandblasting & Corrosion Protection', 'sandblasting-corrosion-protection', 'blast', 49),
+  ('Concrete Repair & Structural Restoration', 'concrete-repair', 'crack', 50),
+  ('Waterproofing & Containment Lining', 'waterproofing-containment', 'umbrella', 51),
+  ('Industrial Mechanical & Millwright', 'industrial-mechanical', 'gear', 52),
+  ('Septic Systems', 'septic-systems', 'septic', 53),
+  ('Well Drilling', 'well-drilling', 'well', 54),
+  ('Dewatering & Bypass Pumping', 'dewatering-bypass-pumping', 'pump', 55),
+  ('Environmental Remediation', 'environmental-remediation', 'remediation', 56),
+  ('Utility Locating & Concrete Scanning', 'utility-locating-scanning', 'radar', 57),
+  ('Shotcrete & Gunite', 'shotcrete-gunite', 'shotcrete', 58)
 on conflict (slug) do nothing;

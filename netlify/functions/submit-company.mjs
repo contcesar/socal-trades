@@ -26,6 +26,20 @@ const TRADE_SLUGS = new Set([
   "saw-cutting-core-drilling", "roll-off-dumpsters", "equipment-rental",
   "land-surveying", "traffic-control", "swppp-erosion-control",
   "hydro-excavation",
+  "deep-foundations",
+  "ground-improvement",
+  "trenchless-pipe-rehab",
+  "industrial-cleaning",
+  "sandblasting-corrosion-protection",
+  "concrete-repair",
+  "waterproofing-containment",
+  "industrial-mechanical",
+  "septic-systems",
+  "well-drilling",
+  "dewatering-bypass-pumping",
+  "environmental-remediation",
+  "utility-locating-scanning",
+  "shotcrete-gunite",
 ]);
 
 const COUNTIES = new Set([
