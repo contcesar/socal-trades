@@ -363,6 +363,16 @@ const refData = JSON.stringify({
       }
     }
 
+    // When the company was added, in Pacific time: date, with the time underneath.
+    function addedCell(iso: string | null): string {
+      if (!iso) return "";
+      const d = new Date(iso);
+      const timeZone = "America/Los_Angeles";
+      const date = d.toLocaleDateString("en-US", { timeZone, month: "short", day: "numeric", year: "numeric" });
+      const time = d.toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
+      return `${date}<span class="block text-sm">${time}</span>`;
+    }
+
     async function loadBusinesses(): Promise<void> {
       // Publishing, hiding or deleting a draft changes the pending count.
       refreshPending();
@@ -374,8 +384,14 @@ const refData = JSON.stringify({
         bizList.innerHTML = `<p class="text-lg text-brand-red-dark">${esc(error.message)}</p>`;
         return;
       }
-      // Drafts (new submissions waiting for review) first, newest update first within each group.
-      (data || []).sort((a: any, b: any) => Number(b.status === "draft") - Number(a.status === "draft"));
+      // Drafts (new submissions waiting for review) first, most recently added at
+      // the top. Everything else keeps the query's newest-update-first order.
+      (data || []).sort((a: any, b: any) => {
+        const aDraft = a.status === "draft";
+        const bDraft = b.status === "draft";
+        if (aDraft !== bDraft) return aDraft ? -1 : 1;
+        return aDraft ? Date.parse(b.created_at) - Date.parse(a.created_at) : 0;
+      });
       selected.clear();
       updateBulkBar();
       const rows = (data || [])
@@ -385,7 +401,8 @@ const refData = JSON.stringify({
           <td class="py-2 pl-1 pr-3"><input type="checkbox" data-select="${esc(b.id)}" aria-label="Select ${esc(b.name)}" class="h-5 w-5 accent-brand-blue" /></td>
           <td class="py-2 pr-3"><a href="/business/${esc(b.slug)}" class="text-brand-blue underline">${esc(b.name)}</a></td>
           <td class="py-2 pr-3 text-gray-600">${esc(b.trade)}</td>
-          <td class="py-2 pr-3 text-gray-600">${esc(b.city)}, ${esc(b.county)}</td>
+          <td class="py-2 pr-3 text-gray-600">${esc([b.city, b.county].filter(Boolean).join(", "))}</td>
+          <td class="py-2 pr-3 whitespace-nowrap text-gray-600">${addedCell(b.created_at)}</td>
           <td class="py-2 pr-3"><span class="rounded px-2 py-0.5 text-sm font-semibold ${b.status === "published" ? "bg-green-100 text-green-800" : b.status === "draft" ? "bg-yellow-100 text-yellow-800" : "bg-gray-200 text-gray-700"}">${esc(b.status)}</span></td>
           <td class="py-2 whitespace-nowrap">
             <button data-edit="${esc(b.id)}" class="mr-2 text-brand-blue underline">Edit</button>
@@ -398,9 +415,9 @@ const refData = JSON.stringify({
       bizList.innerHTML = `
         <table class="w-full text-left text-lg">
           <thead><tr class="border-b-2 border-gray-300 text-base text-gray-600">
-            <th class="py-2 pl-1 pr-3"><input id="select-all" type="checkbox" aria-label="Select all" class="h-5 w-5 accent-brand-blue" /></th><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Trade</th><th class="py-2 pr-3">Location</th><th class="py-2 pr-3">Status</th><th class="py-2">Actions</th>
+            <th class="py-2 pl-1 pr-3"><input id="select-all" type="checkbox" aria-label="Select all" class="h-5 w-5 accent-brand-blue" /></th><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Trade</th><th class="py-2 pr-3">Location</th><th class="py-2 pr-3">Added</th><th class="py-2 pr-3">Status</th><th class="py-2">Actions</th>
           </tr></thead>
-          <tbody>${rows || `<tr><td class="py-3 text-gray-600" colspan="6">No businesses.</td></tr>`}</tbody>
+          <tbody>${rows || `<tr><td class="py-3 text-gray-600" colspan="7">No businesses.</td></tr>`}</tbody>
         </table>`;
 
       bizList.querySelectorAll<HTMLElement>("[data-edit]").forEach((b) =>
