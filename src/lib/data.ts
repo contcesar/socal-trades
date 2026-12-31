@@ -48,18 +48,22 @@ async function loadBusinesses(): Promise<Business[]> {
     const key = supabaseKey();
     if (url && key) {
       try {
-        const res = await fetch(
-          `${url}/rest/v1/businesses?status=eq.published&select=*`,
-          { headers: { apikey: key, Authorization: `Bearer ${key}` } },
-        );
-        if (res.ok) {
+        // Supabase returns at most 1,000 rows per request by default, so keep
+        // asking for the next page until one comes back empty.
+        const all: Business[] = [];
+        for (;;) {
+          const res = await fetch(
+            `${url}/rest/v1/businesses?status=eq.published&select=*&order=id&limit=1000&offset=${all.length}`,
+            { headers: { apikey: key, Authorization: `Bearer ${key}` } },
+          );
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const rows = (await res.json()) as Business[];
-          if (Array.isArray(rows) && rows.length > 0) return rows;
-          // Empty table: fall back to the seed so the site is never blank
-          // during the transition. Real published rows take over automatically.
-        } else {
-          console.warn("Supabase businesses fetch:", res.status);
+          if (!Array.isArray(rows) || rows.length === 0) break;
+          all.push(...rows);
         }
+        if (all.length > 0) return all;
+        // Empty table: fall back to the seed so the site is never blank
+        // during the transition. Real published rows take over automatically.
       } catch (err) {
         console.warn("Supabase businesses fetch failed, using seed:", err);
       }

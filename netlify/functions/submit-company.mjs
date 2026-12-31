@@ -41,11 +41,16 @@ const TRADE_SLUGS = new Set([
   "utility-locating-scanning",
   "shotcrete-gunite",
   "mobile-security-cameras",
+  "flooring",
+  "garage-doors",
+  "commercial-landscaping",
+  "solar",
 ]);
 
 const COUNTIES = new Set([
   "Los Angeles", "Orange", "San Diego", "Riverside", "San Bernardino",
   "Ventura", "Santa Barbara", "Imperial", "Kern",
+  "San Luis Obispo", "Monterey", "Fresno", "Kings", "Inyo",
 ]);
 
 function slugify(input) {

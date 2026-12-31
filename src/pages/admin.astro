@@ -363,6 +363,21 @@ const refData = JSON.stringify({
       }
     }
 
+    // Supabase returns at most 1,000 rows per request by default, so keep asking
+    // for the next page until one comes back empty. Queries need a unique last
+    // sort column (id) so rows can't repeat or go missing between pages.
+    async function fetchAll(
+      page: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: any }>,
+    ): Promise<{ data: any[]; error: any }> {
+      const all: any[] = [];
+      for (;;) {
+        const { data, error } = await page(all.length, all.length + 999);
+        if (error) return { data: all, error };
+        if (!data?.length) return { data: all, error: null };
+        all.push(...data);
+      }
+    }
+
     // When the company was added, in Pacific time: date, with the time underneath.
     function addedCell(iso: string | null): string {
       if (!iso) return "";
@@ -376,10 +391,12 @@ const refData = JSON.stringify({
     async function loadBusinesses(): Promise<void> {
       // Publishing, hiding or deleting a draft changes the pending count.
       refreshPending();
-      let q = supabase.from("businesses").select("*").order("updated_at", { ascending: false });
       const f = statusFilter.value;
-      if (f) q = supabase.from("businesses").select("*").eq("status", f).order("updated_at", { ascending: false });
-      const { data, error } = await q;
+      const { data, error } = await fetchAll((from, to) => {
+        let q = supabase.from("businesses").select("*");
+        if (f) q = q.eq("status", f);
+        return q.order("updated_at", { ascending: false }).order("id").range(from, to);
+      });
       if (error) {
         bizList.innerHTML = `<p class="text-lg text-brand-red-dark">${esc(error.message)}</p>`;
         return;
@@ -714,11 +731,15 @@ const refData = JSON.stringify({
 
     // Published listings, newest approval first, as a CSV Excel opens directly.
     document.getElementById("export-published")!.addEventListener("click", async () => {
-      const { data, error } = await supabase
-        .from("businesses")
-        .select("name,slug,trade,city,county,phone,email,website,rating,review_count,claimed_by,published_at,created_at")
-        .eq("status", "published")
-        .order("published_at", { ascending: false, nullsFirst: false });
+      const { data, error } = await fetchAll((from, to) =>
+        supabase
+          .from("businesses")
+          .select("name,slug,trade,city,county,phone,email,website,rating,review_count,claimed_by,published_at,created_at")
+          .eq("status", "published")
+          .order("published_at", { ascending: false, nullsFirst: false })
+          .order("id")
+          .range(from, to),
+      );
       if (error) {
         alert(error.message);
         return;
