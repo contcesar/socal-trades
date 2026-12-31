@@ -88,6 +88,11 @@ export async function getTrades(): Promise<Trade[]> {
   return [...TRADES].sort((a, b) => a.sort_order - b.sort_order);
 }
 
+/** Trades A to Z by name, for dropdowns. */
+export async function getTradesByName(): Promise<Trade[]> {
+  return [...TRADES].sort((a, b) => a.name.localeCompare(b.name, "en"));
+}
+
 export async function getTradeBySlug(slug: string): Promise<Trade | undefined> {
   return TRADES.find((t) => t.slug === slug);
 }

@@ -3,10 +3,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import BusinessCard from "../components/BusinessCard.astro";
-import { getPublishedBusinesses, getTrades, getTradeMap } from "../lib/data";
+import { getPublishedBusinesses, getTradesByName, getTradeMap } from "../lib/data";
 
 const businesses = await getPublishedBusinesses();
-const trades = await getTrades();
+const trades = await getTradesByName();
 const tradeMap = await getTradeMap();
 
 const cities = [...new Set(businesses.map((b) => b.city).filter(Boolean))].sort((a, b) =>

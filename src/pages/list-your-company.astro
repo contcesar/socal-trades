@@ -3,9 +3,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import Turnstile from "../components/Turnstile.astro";
-import { getTrades, getCounties } from "../lib/data";
+import { getTradesByName, getCounties } from "../lib/data";
 
-const trades = await getTrades();
+const trades = await getTradesByName();
 const counties = await getCounties();
 ---
 
