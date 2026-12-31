@@ -2,9 +2,9 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
-import { getTrades, getCounties } from "../lib/data";
+import { getTradesByName, getCounties } from "../lib/data";
 
-const trades = await getTrades();
+const trades = await getTradesByName();
 const counties = await getCounties();
 const refData = JSON.stringify({
   trades: trades.map((t) => ({ slug: t.slug, name: t.name })),
@@ -334,7 +334,8 @@ const refData = JSON.stringify({
     // --- populate selects ---
     const tradeOpts = TRADES.map((t) => `<option value="${esc(t.slug)}">${esc(t.name)}</option>`).join("");
     const countyOpts = COUNTIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
-    (document.getElementById("f-trade") as HTMLSelectElement).innerHTML = tradeOpts;
+    (document.getElementById("f-trade") as HTMLSelectElement).innerHTML =
+      `<option value="">Choose a trade</option>${tradeOpts}`;
     (document.getElementById("f-county") as HTMLSelectElement).innerHTML = countyOpts;
 
     // --- tabs ---
@@ -663,7 +664,7 @@ const refData = JSON.stringify({
       setVal("f-id", b?.id ?? "");
       setVal("f-name", b?.name);
       setVal("f-slug", b?.slug);
-      (document.getElementById("f-trade") as HTMLSelectElement).value = b?.trade ?? TRADES[0]?.slug ?? "";
+      (document.getElementById("f-trade") as HTMLSelectElement).value = b?.trade ?? "";
       (document.getElementById("f-county") as HTMLSelectElement).value = b?.county ?? COUNTIES[0] ?? "";
       setVal("f-city", b?.city);
       savedStatus = b?.status ?? null;
@@ -720,9 +721,9 @@ const refData = JSON.stringify({
       e.preventDefault();
       formMsg.classList.add("hidden");
       const name = val("f-name");
-      if (!name || !val("f-city")) {
+      if (!name || !val("f-trade") || !val("f-city")) {
         showEditorTab("details");
-        formMsg.textContent = "Name and city are required.";
+        formMsg.textContent = "Name, trade and city are required.";
         formMsg.classList.remove("hidden");
         return;
       }
