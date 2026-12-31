@@ -60,6 +60,27 @@ export const NEARBY_CITIES: Record<string, string[]> = {
   // Imperial County
   "el-centro": ["imperial", "brawley", "calexico", "holtville"],
   "calexico": ["el-centro", "imperial", "brawley"],
+  "brawley": ["imperial", "el-centro", "calexico"],
+
+  // Coachella Valley (Riverside County)
+  "indio": ["palm-desert", "la-quinta", "coachella", "palm-springs"],
+  "palm-desert": ["indio", "rancho-mirage", "la-quinta", "palm-springs"],
+
+  // San Luis Obispo County
+  "san-luis-obispo": ["atascadero", "paso-robles", "oceano", "nipomo", "santa-margarita"],
+  "paso-robles": ["atascadero", "san-luis-obispo", "santa-margarita"],
+
+  // Monterey County
+  "salinas": ["monterey", "seaside", "carmel-valley"],
+  "monterey": ["seaside", "carmel-valley", "salinas"],
+
+  // Fresno County
+  "fresno": ["clovis", "sanger", "fowler", "selma"],
+  "clovis": ["fresno", "sanger", "fowler"],
+
+  // Kings County
+  "hanford": ["lemoore", "selma", "fresno"],
+  "lemoore": ["hanford", "selma", "fresno"],
 };
 
 export function nearbyCitySlugs(slug: string): string[] {

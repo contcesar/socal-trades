@@ -12,4 +12,9 @@ export const COUNTIES: County[] = [
   { name: "Santa Barbara", slug: "santa-barbara" },
   { name: "Imperial", slug: "imperial" },
   { name: "Kern", slug: "kern" },
+  { name: "San Luis Obispo", slug: "san-luis-obispo" },
+  { name: "Monterey", slug: "monterey" },
+  { name: "Fresno", slug: "fresno" },
+  { name: "Kings", slug: "kings" },
+  { name: "Inyo", slug: "inyo" },
 ];

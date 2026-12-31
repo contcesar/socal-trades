@@ -53,4 +53,8 @@ export const TRADES: Trade[] = [
   { id: "t57", name: "Utility Locating & Concrete Scanning", slug: "utility-locating-scanning", icon: "radar", sort_order: 57 },
   { id: "t58", name: "Shotcrete & Gunite", slug: "shotcrete-gunite", icon: "shotcrete", sort_order: 58 },
   { id: "t59", name: "Mobile Construction Security Cameras", slug: "mobile-security-cameras", icon: "camera-trailer", sort_order: 59 },
+  { id: "t60", name: "Flooring", slug: "flooring", icon: "planks", sort_order: 60 },
+  { id: "t61", name: "Commercial Garage Doors", slug: "garage-doors", icon: "garage", sort_order: 61 },
+  { id: "t62", name: "Commercial Landscaping & Landscape Design", slug: "commercial-landscaping", icon: "grounds", sort_order: 62 },
+  { id: "t63", name: "Solar", slug: "solar", icon: "sun", sort_order: 63 },
 ];
