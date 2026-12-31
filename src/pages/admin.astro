@@ -77,6 +77,10 @@ const refData = JSON.stringify({
           </div>
         </div>
 
+        <input id="biz-search" type="search" autocomplete="off" aria-label="Search companies" placeholder="Search by name, city, county, trade or phone"
+          class="tap-target mt-4 w-full rounded-lg border-2 border-gray-300 bg-white px-3 text-lg" />
+        <p id="biz-search-count" class="mt-2 text-base text-gray-600" role="status"></p>
+
         <div id="bulk-bar" class="mt-4 hidden items-center gap-3 rounded-lg border-2 border-brand-red-dark/30 bg-red-50 p-3" hidden>
           <span id="bulk-count" class="text-lg font-semibold text-gray-900"></span>
           <button id="bulk-delete" type="button" class="tap-target rounded-lg bg-brand-red-dark px-4 text-base font-semibold text-white hover:opacity-90">Delete selected</button>
@@ -85,154 +89,179 @@ const refData = JSON.stringify({
 
         <div id="biz-list" class="mt-4 overflow-x-auto"></div>
 
-        {/* Editor */}
-        <form id="biz-form" class="mt-6 hidden flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5" hidden novalidate>
-          <h2 id="biz-form-title" class="text-2xl font-bold text-brand-blue">Add business</h2>
-          <input type="hidden" id="f-id" />
-          <div class="grid gap-4 sm:grid-cols-2">
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Name*
-              <input id="f-name" type="text" required class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Slug (blank = auto)
-              <input id="f-slug" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Trade*
-              <select id="f-trade" required class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal"></select>
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">County*
-              <select id="f-county" required class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal"></select>
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">City*
-              <input id="f-city" type="text" required class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Phone
-              <input id="f-phone" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Email
-              <input id="f-email" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Website
-              <input id="f-website" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Google place_id
-              <input id="f-place" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Google Business Profile URL
-              <input id="f-googleurl" type="text" placeholder="https://maps.google.com/…" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Address
-              <input id="f-address" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Rating (0–5)
-              <input id="f-rating" type="number" step="0.1" min="0" max="5" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Review count
-              <input id="f-reviewcount" type="number" min="0" step="1" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Secondary trades (slugs, comma-separated)
-              <input id="f-secondary" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Service areas (comma-separated)
-              <input id="f-areas" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Latitude
-              <input id="f-lat" type="number" step="any" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Longitude
-              <input id="f-lng" type="number" step="any" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Logo URL
-              <input id="f-logo" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Photo URL (or upload below)
-              <input id="f-photos" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            </label>
-          </div>
-
-          <label class="flex items-center gap-3 rounded-lg border border-gray-200 p-4 text-base font-semibold text-gray-800">
-            <input id="f-claimable" type="checkbox" class="h-5 w-5 shrink-0 rounded border-gray-300 accent-brand-blue" />
-            Allow others to claim this profile
-          </label>
-
-          <label class="flex items-center gap-3 rounded-lg border border-gray-200 p-4 text-base font-semibold text-gray-800">
-            <input id="f-feature" type="checkbox" class="h-5 w-5 shrink-0 rounded border-gray-300 accent-brand-blue" />
-            <span>
-              Feature this company
-              <span class="block text-sm font-normal text-gray-600">Featured companies (max 4) show with a highlighted card.</span>
-            </span>
-          </label>
-
-          <label class="block rounded-lg border border-gray-200 p-4">
-            <span class="text-base font-semibold text-gray-800">Homepage order</span>
-            <span class="block text-sm font-normal text-gray-600">Position in the top companies carousel (1 = first). Leave blank to auto-order by featured then rating.</span>
-            <input id="f-rank" type="number" min="1" step="1" inputmode="numeric"
-              class="tap-target mt-2 w-32 rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal text-gray-900 focus:border-brand-blue" />
-          </label>
-
-          <div class="rounded-lg border border-gray-200 p-4">
-            <label for="f-keywords" class="text-base font-semibold text-gray-800">Tags / keywords</label>
-            <p class="mt-1 text-sm text-gray-600">
-              Comma-separated. These are searchable and shown as chips on the
-              listing. Add, edit, or remove tags here.
-            </p>
-            <input id="f-keywords" type="text"
-              placeholder="drain cleaning, water heater, repipe, tankless"
-              class="tap-target mt-2 w-full rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
-            <div id="f-keywords-chips" class="mt-3 flex flex-wrap gap-2"></div>
-          </div>
-
-          <div class="rounded-lg border border-gray-200 p-4">
-            <p class="text-base font-semibold text-gray-800">Featured image</p>
-            <p class="mt-1 text-sm text-gray-600">
-              JPG, PNG, or WebP, up to 8 MB. Large images are resized to 1600px
-              wide automatically. Landscape (4:3) looks best on cards.
-            </p>
-            <img id="f-featured-preview" class="mt-3 hidden max-h-48 rounded-lg border border-gray-200" alt="Featured image preview" />
-            <input id="f-featured-file" type="file" accept="image/png,image/jpeg,image/webp" class="mt-3 block w-full text-base" />
-            <p id="f-featured-status" class="mt-2 hidden text-base" role="status"></p>
-          </div>
-
-          <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Short description
-            <textarea id="f-short" rows="2" maxlength="200" class="rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-lg font-normal"></textarea>
-          </label>
-          <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Long description
-            <textarea id="f-long" rows="4" class="rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-lg font-normal"></textarea>
-          </label>
-          {/* Status: kept apart from the fields, right above Save. */}
-          <fieldset class="rounded-xl border-2 border-brand-blue bg-brand-cream p-5">
-            <legend class="px-2 text-xl font-bold text-brand-blue">Status</legend>
-            <div class="grid gap-3 sm:grid-cols-3">
-              <label class="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-gray-300 bg-white p-4 has-[:checked]:border-yellow-500 has-[:checked]:bg-yellow-50">
-                <input type="radio" name="f-status" value="draft" class="mt-1 h-5 w-5 shrink-0 accent-brand-blue" />
-                <span>
-                  <span class="block text-lg font-semibold text-gray-900">Draft</span>
-                  <span class="block text-sm text-gray-600">Still being reviewed. Not public.</span>
-                </span>
-              </label>
-              <label class="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-gray-300 bg-white p-4 has-[:checked]:border-green-700 has-[:checked]:bg-green-50">
-                <input type="radio" name="f-status" value="published" class="mt-1 h-5 w-5 shrink-0 accent-brand-blue" />
-                <span>
-                  <span class="block text-lg font-semibold text-gray-900">Published</span>
-                  <span class="block text-sm text-gray-600">Approved. Shown to everyone.</span>
-                </span>
-              </label>
-              <label class="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-gray-300 bg-white p-4 has-[:checked]:border-gray-600 has-[:checked]:bg-gray-100">
-                <input type="radio" name="f-status" value="hidden" class="mt-1 h-5 w-5 shrink-0 accent-brand-blue" />
-                <span>
-                  <span class="block text-lg font-semibold text-gray-900">Hidden</span>
-                  <span class="block text-sm text-gray-600">Kept here, but not public.</span>
-                </span>
-              </label>
+        {/* Editor: a window over the list, so the list keeps its place. Fields are
+            split into tabs; Status and Save stay in view under all of them. */}
+        <dialog id="biz-dialog" aria-labelledby="biz-form-title" class="m-auto h-[46rem] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl overflow-hidden rounded-xl bg-white p-0 backdrop:bg-black/60">
+          <form id="biz-form" class="flex h-full flex-col" novalidate>
+            <div class="flex items-center justify-between gap-3 px-4 pt-3 sm:px-5">
+              <h2 id="biz-form-title" class="min-w-0 truncate text-xl font-bold text-brand-blue sm:text-2xl">Add business</h2>
+              <button type="button" id="biz-close" aria-label="Close" class="tap-target shrink-0 px-3 text-3xl leading-none text-gray-600 hover:text-gray-900">&times;</button>
             </div>
-            <p class="mt-3 text-base text-gray-700">After saving, click <strong>Rebuild site</strong> at the top of this page to update the public site.</p>
-          </fieldset>
-
-          <p id="biz-form-msg" class="hidden text-lg font-semibold text-brand-red-dark" role="alert"></p>
-          <div class="flex flex-wrap gap-3">
-            <button type="submit" id="biz-save" class="tap-target whitespace-nowrap rounded-lg bg-brand-blue px-6 text-lg font-semibold text-white hover:opacity-90">Save</button>
-            <button type="button" id="biz-cancel" class="tap-target rounded-lg border-2 border-gray-400 px-6 text-lg font-semibold text-gray-700 hover:bg-gray-100">Cancel</button>
-          </div>
-        </form>
+            <input type="hidden" id="f-id" />
+            <div role="tablist" aria-label="Company fields" class="flex shrink-0 overflow-x-auto border-b border-gray-200 px-2 sm:px-3">
+              <button type="button" role="tab" id="ed-tab-details" data-ed-tab="details" aria-controls="ed-pane-details" class="ed-tab tap-target flex-1 border-b-4 border-transparent px-1 text-sm font-semibold text-gray-600 aria-selected:border-brand-blue aria-selected:text-brand-blue sm:flex-none sm:px-4 sm:text-lg">Details</button>
+              <button type="button" role="tab" id="ed-tab-description" data-ed-tab="description" aria-controls="ed-pane-description" class="ed-tab tap-target flex-1 border-b-4 border-transparent px-1 text-sm font-semibold text-gray-600 aria-selected:border-brand-blue aria-selected:text-brand-blue sm:flex-none sm:px-4 sm:text-lg">Description</button>
+              <button type="button" role="tab" id="ed-tab-photos" data-ed-tab="photos" aria-controls="ed-pane-photos" class="ed-tab tap-target flex-1 border-b-4 border-transparent px-1 text-sm font-semibold text-gray-600 aria-selected:border-brand-blue aria-selected:text-brand-blue sm:flex-none sm:px-4 sm:text-lg">Photos</button>
+              <button type="button" role="tab" id="ed-tab-google" data-ed-tab="google" aria-controls="ed-pane-google" class="ed-tab tap-target flex-1 border-b-4 border-transparent px-1 text-sm font-semibold text-gray-600 aria-selected:border-brand-blue aria-selected:text-brand-blue sm:flex-none sm:px-4 sm:text-lg">Google</button>
+              <button type="button" role="tab" id="ed-tab-more" data-ed-tab="more" aria-controls="ed-pane-more" class="ed-tab tap-target flex-1 border-b-4 border-transparent px-1 text-sm font-semibold text-gray-600 aria-selected:border-brand-blue aria-selected:text-brand-blue sm:flex-none sm:px-4 sm:text-lg">More</button>
+            </div>
+            <div id="ed-body" class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+            <div id="ed-pane-details" role="tabpanel" aria-labelledby="ed-tab-details" class="ed-pane space-y-4" hidden>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Name*
+                  <input id="f-name" type="text" required class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Trade*
+                  <select id="f-trade" required class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal"></select>
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">City*
+                  <input id="f-city" type="text" required class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">County*
+                  <select id="f-county" required class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal"></select>
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Phone
+                  <input id="f-phone" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Email
+                  <input id="f-email" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Website
+                  <input id="f-website" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Address
+                  <input id="f-address" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+              </div>
+            </div>
+            <div id="ed-pane-description" role="tabpanel" aria-labelledby="ed-tab-description" class="ed-pane space-y-4" hidden>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Short description
+                  <textarea id="f-short" rows="2" maxlength="200" class="rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-lg font-normal"></textarea>
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Long description
+                  <textarea id="f-long" rows="4" class="rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-lg font-normal"></textarea>
+                </label>
+                <div class="rounded-lg border border-gray-200 p-4">
+                  <label for="f-keywords" class="text-base font-semibold text-gray-800">Tags / keywords</label>
+                  <p class="mt-1 text-sm text-gray-600">
+                    Comma-separated. These are searchable and shown as chips on the
+                    listing. Add, edit, or remove tags here.
+                  </p>
+                  <input id="f-keywords" type="text"
+                    placeholder="drain cleaning, water heater, repipe, tankless"
+                    class="tap-target mt-2 w-full rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                  <div id="f-keywords-chips" class="mt-3 flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+            <div id="ed-pane-photos" role="tabpanel" aria-labelledby="ed-tab-photos" class="ed-pane space-y-4" hidden>
+                <div class="rounded-lg border border-gray-200 p-4">
+                  <p class="text-base font-semibold text-gray-800">Featured image</p>
+                  <p class="mt-1 text-sm text-gray-600">
+                    JPG, PNG, or WebP, up to 8 MB. Large images are resized to 1600px
+                    wide automatically. Landscape (4:3) looks best on cards.
+                  </p>
+                  <img id="f-featured-preview" class="mt-3 hidden max-h-48 rounded-lg border border-gray-200" alt="Featured image preview" />
+                  <input id="f-featured-file" type="file" accept="image/png,image/jpeg,image/webp" class="mt-3 block w-full text-base" />
+                  <p id="f-featured-status" class="mt-2 hidden text-base" role="status"></p>
+                </div>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Photo URL (or upload below)
+                  <input id="f-photos" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Logo URL
+                  <input id="f-logo" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+              </div>
+            </div>
+            <div id="ed-pane-google" role="tabpanel" aria-labelledby="ed-tab-google" class="ed-pane space-y-4" hidden>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Google Business Profile URL
+                  <input id="f-googleurl" type="text" placeholder="https://maps.google.com/…" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Google place_id
+                  <input id="f-place" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Rating (0–5)
+                  <input id="f-rating" type="number" step="0.1" min="0" max="5" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Review count
+                  <input id="f-reviewcount" type="number" min="0" step="1" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Latitude
+                  <input id="f-lat" type="number" step="any" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Longitude
+                  <input id="f-lng" type="number" step="any" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+              </div>
+            </div>
+            <div id="ed-pane-more" role="tabpanel" aria-labelledby="ed-tab-more" class="ed-pane space-y-4" hidden>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Service areas (comma-separated)
+                  <input id="f-areas" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Secondary trades (slugs, comma-separated)
+                  <input id="f-secondary" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+                <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Slug (blank = auto)
+                  <input id="f-slug" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
+                </label>
+              </div>
+                <label class="flex items-center gap-3 rounded-lg border border-gray-200 p-4 text-base font-semibold text-gray-800">
+                  <input id="f-claimable" type="checkbox" class="h-5 w-5 shrink-0 rounded border-gray-300 accent-brand-blue" />
+                  Allow others to claim this profile
+                </label>
+                <label class="flex items-center gap-3 rounded-lg border border-gray-200 p-4 text-base font-semibold text-gray-800">
+                  <input id="f-feature" type="checkbox" class="h-5 w-5 shrink-0 rounded border-gray-300 accent-brand-blue" />
+                  <span>
+                    Feature this company
+                    <span class="block text-sm font-normal text-gray-600">Featured companies (max 4) show with a highlighted card.</span>
+                  </span>
+                </label>
+                <label class="block rounded-lg border border-gray-200 p-4">
+                  <span class="text-base font-semibold text-gray-800">Homepage order</span>
+                  <span class="block text-sm font-normal text-gray-600">Position in the top companies carousel (1 = first). Leave blank to auto-order by featured then rating.</span>
+                  <input id="f-rank" type="number" min="1" step="1" inputmode="numeric"
+                    class="tap-target mt-2 w-32 rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal text-gray-900 focus:border-brand-blue" />
+                </label>
+            </div>
+            </div>
+            <div class="shrink-0 border-t-2 border-brand-blue bg-brand-cream px-4 py-3 sm:px-5">
+              <fieldset>
+                <legend class="mb-1 text-lg font-bold text-brand-blue">Status</legend>
+                <div class="grid grid-cols-[auto_auto_auto] gap-1.5 sm:grid-cols-3 sm:gap-3">
+                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border-2 border-gray-300 bg-white px-1 py-2 sm:gap-2 sm:px-3 has-[:checked]:border-yellow-500 has-[:checked]:bg-yellow-50">
+                  <input type="radio" name="f-status" value="draft" class="h-5 w-5 shrink-0 accent-brand-blue" />
+                  <span>
+                    <span class="block text-sm font-semibold text-gray-900 sm:text-base">Draft</span>
+                    <span class="hidden text-sm text-gray-600 sm:block">Not public yet</span>
+                  </span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border-2 border-gray-300 bg-white px-1 py-2 sm:gap-2 sm:px-3 has-[:checked]:border-green-700 has-[:checked]:bg-green-50">
+                  <input type="radio" name="f-status" value="published" class="h-5 w-5 shrink-0 accent-brand-blue" />
+                  <span>
+                    <span class="block text-sm font-semibold text-gray-900 sm:text-base">Published</span>
+                    <span class="hidden text-sm text-gray-600 sm:block">Shown to everyone</span>
+                  </span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border-2 border-gray-300 bg-white px-1 py-2 sm:gap-2 sm:px-3 has-[:checked]:border-gray-600 has-[:checked]:bg-gray-100">
+                  <input type="radio" name="f-status" value="hidden" class="h-5 w-5 shrink-0 accent-brand-blue" />
+                  <span>
+                    <span class="block text-sm font-semibold text-gray-900 sm:text-base">Hidden</span>
+                    <span class="hidden text-sm text-gray-600 sm:block">Kept, not public</span>
+                  </span>
+                </label>
+                </div>
+              </fieldset>
+              <p id="biz-form-msg" class="mt-2 hidden text-base font-semibold text-brand-red-dark" role="alert"></p>
+              <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button type="submit" id="biz-save" class="tap-target flex-1 whitespace-nowrap rounded-lg bg-brand-blue px-3 text-lg sm:flex-none sm:px-6 font-semibold text-white hover:opacity-90">Save</button>
+                <button type="button" id="biz-cancel" class="tap-target rounded-lg border-2 border-gray-400 bg-white px-4 sm:px-6 text-lg font-semibold text-gray-700 hover:bg-gray-100">Cancel</button>
+                <p class="text-xs text-gray-700 sm:text-sm">After saving, click <strong>Rebuild site</strong> to update the public site.</p>
+              </div>
+            </div>
+          </form>
+        </dialog>
       </div>
 
       {/* Claims tab */}
@@ -436,7 +465,7 @@ const refData = JSON.stringify({
       const rows = (data || [])
         .map(
           (b: any) => `
-        <tr class="border-b border-gray-200 ${b.status === "draft" ? "bg-yellow-50" : ""}">
+        <tr data-search="${esc(searchText(b))}" class="border-b border-gray-200 ${b.status === "draft" ? "bg-yellow-50" : ""}">
           <td class="py-2 pl-1 pr-3"><input type="checkbox" data-select="${esc(b.id)}" aria-label="Select ${esc(b.name)}" class="h-5 w-5 accent-brand-blue" /></td>
           <td class="py-2 pr-3"><a href="/business/${esc(b.slug)}" class="text-brand-blue underline">${esc(b.name)}</a></td>
           <td class="py-2 pr-3 text-gray-600">${esc(b.trade)}</td>
@@ -471,26 +500,64 @@ const refData = JSON.stringify({
       bizList.querySelectorAll<HTMLElement>("[data-del]").forEach((b) =>
         b.addEventListener("click", () => removeBusiness(b.dataset.del!)),
       );
+      // Only rows the search shows: Select all must never pick companies you can't see.
+      const visibleBoxes = () =>
+        [...bizList.querySelectorAll<HTMLInputElement>("tr:not([hidden]) [data-select]")];
       const boxes = Array.from(bizList.querySelectorAll<HTMLInputElement>("[data-select]"));
       const selectAll = document.getElementById("select-all") as HTMLInputElement;
       boxes.forEach((box) =>
         box.addEventListener("change", () => {
           if (box.checked) selected.add(box.dataset.select!);
           else selected.delete(box.dataset.select!);
-          selectAll.checked = selected.size === boxes.length;
-          selectAll.indeterminate = selected.size > 0 && selected.size < boxes.length;
+          const shown = visibleBoxes().length;
+          selectAll.checked = selected.size === shown;
+          selectAll.indeterminate = selected.size > 0 && selected.size < shown;
           updateBulkBar();
         }),
       );
       selectAll.addEventListener("change", () => {
-        boxes.forEach((box) => {
+        visibleBoxes().forEach((box) => {
           box.checked = selectAll.checked;
           if (box.checked) selected.add(box.dataset.select!);
           else selected.delete(box.dataset.select!);
         });
         updateBulkBar();
       });
+      applySearch();
     }
+
+    // --- search ---
+    const searchBox = document.getElementById("biz-search") as HTMLInputElement;
+    const digits = (s: string) => s.replace(/\D/g, "");
+    function searchText(b: any): string {
+      const trade = TRADES.find((t) => t.slug === b.trade)?.name;
+      return [b.name, b.city, b.county, trade, b.trade, b.phone, digits(b.phone ?? "")]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+    }
+    // Shows the rows that contain every word typed (or the phone number typed).
+    function applySearch(): void {
+      const query = searchBox.value.trim().toLowerCase();
+      const words = query.split(/\s+/).filter(Boolean);
+      const phone = /^[\d\s().+-]+$/.test(query) ? digits(query) : "";
+      const rows = [...bizList.querySelectorAll<HTMLElement>("tr[data-search]")];
+      let shown = 0;
+      rows.forEach((row) => {
+        const text = row.dataset.search!;
+        const match = words.every((w) => text.includes(w)) || (phone !== "" && text.includes(phone));
+        row.hidden = !match;
+        if (match) shown++;
+      });
+      document.getElementById("biz-search-count")!.textContent = words.length
+        ? `${shown.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} companies match`
+        : `${rows.length.toLocaleString("en-US")} ${rows.length === 1 ? "company" : "companies"}`;
+    }
+    searchBox.addEventListener("input", () => {
+      // Hidden rows must not stay selected, or Delete selected would remove them.
+      if (selected.size) clearSelection();
+      applySearch();
+    });
 
     // --- bulk delete ---
     const selected = new Set<string>();
@@ -502,14 +569,15 @@ const refData = JSON.stringify({
       bulkBar.classList.toggle("flex", n > 0);
       document.getElementById("bulk-count")!.textContent = `${n} selected`;
     }
-    document.getElementById("bulk-clear")!.addEventListener("click", () => {
+    function clearSelection(): void {
       selected.clear();
       bizList.querySelectorAll<HTMLInputElement>("[data-select], #select-all").forEach((b) => {
         b.checked = false;
         b.indeterminate = false;
       });
       updateBulkBar();
-    });
+    }
+    document.getElementById("bulk-clear")!.addEventListener("click", clearSelection);
     document.getElementById("bulk-delete")!.addEventListener("click", async () => {
       const ids = [...selected];
       if (!ids.length) return;
@@ -522,6 +590,52 @@ const refData = JSON.stringify({
       btn.textContent = "Delete selected";
       if (error) alert(error.message);
       loadBusinesses();
+    });
+
+    // --- editor window ---
+    const dialog = document.getElementById("biz-dialog") as HTMLDialogElement;
+    const editorTabs = [...dialog.querySelectorAll<HTMLElement>(".ed-tab")];
+    function showEditorTab(name: string): void {
+      editorTabs.forEach((tab) => {
+        const on = tab.dataset.edTab === name;
+        tab.setAttribute("aria-selected", String(on));
+        tab.tabIndex = on ? 0 : -1;
+        document.getElementById(`ed-pane-${tab.dataset.edTab}`)!.hidden = !on;
+      });
+      document.getElementById("ed-body")!.scrollTop = 0;
+    }
+    editorTabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => showEditorTab(tab.dataset.edTab!));
+      tab.addEventListener("keydown", (e) => {
+        const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        const next = editorTabs[(i + step + editorTabs.length) % editorTabs.length];
+        showEditorTab(next.dataset.edTab!);
+        next.focus();
+      });
+    });
+    // Everything in the form as text, to tell whether anything was changed.
+    const formState = (): string =>
+      JSON.stringify(
+        [...form.querySelectorAll<HTMLInputElement>("input, select, textarea")].map((el) =>
+          el.type === "checkbox" || el.type === "radio" ? el.checked : el.value,
+        ),
+      );
+    let openedState = "";
+    function closeEditor(): void {
+      if (formState() !== openedState && !confirm("Close without saving your changes?")) return;
+      dialog.close();
+    }
+    dialog.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      closeEditor();
+    });
+    dialog.addEventListener("cancel", (e) => {
+      // The file picker's own cancel event also arrives here.
+      if (e.target !== dialog) return;
+      e.preventDefault();
+      closeEditor();
     });
 
     // --- status choice (bottom of the editor) ---
@@ -545,7 +659,7 @@ const refData = JSON.stringify({
 
     function openEditor(b: any | null): void {
       formMsg.classList.add("hidden");
-      document.getElementById("biz-form-title")!.textContent = b ? "Edit business" : "Add business";
+      document.getElementById("biz-form-title")!.textContent = b ? b.name || "Edit business" : "Add business";
       setVal("f-id", b?.id ?? "");
       setVal("f-name", b?.name);
       setVal("f-slug", b?.slug);
@@ -583,10 +697,10 @@ const refData = JSON.stringify({
       (document.getElementById("f-featured-file") as HTMLInputElement).value = "";
       setVal("f-short", b?.short_description);
       setVal("f-long", b?.long_description);
-      form.hidden = false;
-      form.classList.remove("hidden");
-      form.classList.add("flex");
-      form.scrollIntoView({ behavior: "smooth", block: "start" });
+      openedState = formState();
+      showEditorTab("details");
+      dialog.showModal();
+      editorTabs[0].focus();
     }
 
     async function setStatus(id: string, status: string): Promise<void> {
@@ -607,6 +721,7 @@ const refData = JSON.stringify({
       formMsg.classList.add("hidden");
       const name = val("f-name");
       if (!name || !val("f-city")) {
+        showEditorTab("details");
         formMsg.textContent = "Name and city are required.";
         formMsg.classList.remove("hidden");
         return;
@@ -623,6 +738,7 @@ const refData = JSON.stringify({
         if (id) q = q.neq("id", id);
         const { count, error: cErr } = await q;
         if (!cErr && (count ?? 0) >= 4) {
+          showEditorTab("more");
           formMsg.textContent =
             "You can feature up to 4 companies. Un-feature another company first.";
           formMsg.classList.remove("hidden");
@@ -666,12 +782,13 @@ const refData = JSON.stringify({
         formMsg.classList.remove("hidden");
         return;
       }
-      form.hidden = true;
+      dialog.close();
       loadBusinesses();
     });
 
     document.getElementById("add-business")!.addEventListener("click", () => openEditor(null));
-    document.getElementById("biz-cancel")!.addEventListener("click", () => (form.hidden = true));
+    document.getElementById("biz-cancel")!.addEventListener("click", closeEditor);
+    document.getElementById("biz-close")!.addEventListener("click", closeEditor);
     statusFilter.addEventListener("change", loadBusinesses);
 
     // --- featured image upload (Supabase Storage) ---
@@ -908,6 +1025,7 @@ const refData = JSON.stringify({
     document.getElementById("pending-biz-btn")!.addEventListener("click", () => {
       document.querySelector<HTMLElement>('.admin-tab[data-tab="businesses"]')!.click();
       statusFilter.value = "draft";
+      searchBox.value = "";
       loadBusinesses();
     });
     document.getElementById("pending-claims-btn")!.addEventListener("click", () => {
@@ -960,3 +1078,10 @@ const refData = JSON.stringify({
 
   main();
 </script>
+
+<style is:global>
+  /* The page behind the editor window stays put while it is open. */
+  html:has(#biz-dialog[open]) {
+    overflow: hidden;
+  }
+</style>
