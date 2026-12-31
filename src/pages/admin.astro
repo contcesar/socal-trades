@@ -44,7 +44,7 @@ const refData = JSON.stringify({
       <div id="pending-banner" class="mt-4 hidden rounded-xl border-2 border-yellow-300 bg-yellow-50 p-4" role="status" hidden>
         <p class="text-lg font-semibold text-gray-900">Waiting for your review</p>
         <ul class="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-lg">
-          <li id="pending-biz-item" hidden><button id="pending-biz-btn" type="button" class="text-brand-blue underline"></button></li>
+          <li id="pending-biz-item" hidden><button id="pending-biz-btn" type="button" class="mr-2 text-brand-blue underline"></button><span id="pending-new" class="hidden whitespace-nowrap rounded-full bg-brand-red-dark px-2.5 py-0.5 text-sm font-semibold text-white" hidden></span></li>
           <li id="pending-claims-item" hidden><button id="pending-claims-btn" type="button" class="text-brand-blue underline"></button></li>
         </ul>
       </div>
@@ -440,6 +440,14 @@ const refData = JSON.stringify({
       return `${date}<span class="block text-sm">${time}</span>`;
     }
 
+    // "Just added": still waiting for review and added in the last 7 days. Going by
+    // the date alone would also flag companies that were imported as published.
+    const JUST_ADDED_MS = 7 * 24 * 60 * 60 * 1000;
+    const justAdded = (b: any): boolean =>
+      b.status === "draft" && Date.now() - Date.parse(b.created_at) < JUST_ADDED_MS;
+    const justAddedPill =
+      '<span class="inline-block whitespace-nowrap rounded-full bg-brand-red-dark px-2.5 py-0.5 text-sm font-semibold text-white">Just added</span>';
+
     async function loadBusinesses(): Promise<void> {
       // Publishing, hiding or deleting a draft changes the pending count.
       refreshPending();
@@ -468,7 +476,7 @@ const refData = JSON.stringify({
           (b: any) => `
         <tr data-search="${esc(searchText(b))}" class="border-b border-gray-200 ${b.status === "draft" ? "bg-yellow-50" : ""}">
           <td class="py-2 pl-1 pr-3"><input type="checkbox" data-select="${esc(b.id)}" aria-label="Select ${esc(b.name)}" class="h-5 w-5 accent-brand-blue" /></td>
-          <td class="py-2 pr-3"><a href="/business/${esc(b.slug)}" class="text-brand-blue underline">${esc(b.name)}</a></td>
+          <td class="py-2 pr-3"><a href="/business/${esc(b.slug)}" class="mr-2 text-brand-blue underline">${esc(b.name)}</a>${justAdded(b) ? justAddedPill : ""}</td>
           <td class="py-2 pr-3 text-gray-600">${esc(b.trade)}</td>
           <td class="py-2 pr-3 text-gray-600">${esc([b.city, b.county].filter(Boolean).join(", "))}</td>
           <td class="py-2 pr-3 whitespace-nowrap text-gray-600">${addedCell(b.created_at)}</td>
@@ -1002,9 +1010,11 @@ const refData = JSON.stringify({
       el.classList.toggle("hidden", n === 0);
     }
     async function refreshPending(): Promise<void> {
-      const [biz, claims] = await Promise.all([
+      const since = new Date(Date.now() - JUST_ADDED_MS).toISOString();
+      const [biz, claims, fresh] = await Promise.all([
         supabase.from("businesses").select("id", { count: "exact", head: true }).eq("status", "draft"),
         supabase.from("claims").select("id", { count: "exact", head: true }).eq("status", "pending_review"),
+        supabase.from("businesses").select("id", { count: "exact", head: true }).eq("status", "draft").gt("created_at", since),
       ]);
       const nBiz = biz.count ?? 0;
       const nClaims = claims.count ?? 0;
@@ -1018,11 +1028,20 @@ const refData = JSON.stringify({
         `${nBiz} new ${nBiz === 1 ? "company" : "companies"} to review`;
       document.getElementById("pending-claims-btn")!.textContent =
         `${nClaims} ${nClaims === 1 ? "claim" : "claims"} to review`;
+      const nFresh = fresh.count ?? 0;
+      const freshPill = document.getElementById("pending-new")!;
+      freshPill.textContent = `${nFresh} just added`;
+      freshPill.hidden = nFresh === 0;
+      freshPill.classList.toggle("hidden", nFresh === 0);
       const banner = document.getElementById("pending-banner")!;
       banner.hidden = nBiz + nClaims === 0;
       banner.classList.toggle("hidden", nBiz + nClaims === 0);
       try { localStorage.setItem("st_admin_pending", String(nBiz + nClaims)); } catch { /* ignore */ }
     }
+    // Coming back to a tab left open: pick up companies added in the meantime.
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshPending();
+    });
     document.getElementById("pending-biz-btn")!.addEventListener("click", () => {
       document.querySelector<HTMLElement>('.admin-tab[data-tab="businesses"]')!.click();
       statusFilter.value = "draft";
