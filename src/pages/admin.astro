@@ -105,13 +105,6 @@ const refData = JSON.stringify({
             <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">City*
               <input id="f-city" type="text" required class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
             </label>
-            <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Status
-              <select id="f-status" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal">
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-                <option value="hidden">Hidden</option>
-              </select>
-            </label>
             <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Phone
               <input id="f-phone" type="text" class="tap-target rounded-lg border-2 border-gray-300 bg-white px-3 text-lg font-normal" />
             </label>
@@ -205,9 +198,38 @@ const refData = JSON.stringify({
           <label class="flex flex-col gap-1 text-base font-semibold text-gray-800">Long description
             <textarea id="f-long" rows="4" class="rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-lg font-normal"></textarea>
           </label>
+          {/* Status: kept apart from the fields, right above Save. */}
+          <fieldset class="rounded-xl border-2 border-brand-blue bg-brand-cream p-5">
+            <legend class="px-2 text-xl font-bold text-brand-blue">Status</legend>
+            <div class="grid gap-3 sm:grid-cols-3">
+              <label class="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-gray-300 bg-white p-4 has-[:checked]:border-yellow-500 has-[:checked]:bg-yellow-50">
+                <input type="radio" name="f-status" value="draft" class="mt-1 h-5 w-5 shrink-0 accent-brand-blue" />
+                <span>
+                  <span class="block text-lg font-semibold text-gray-900">Draft</span>
+                  <span class="block text-sm text-gray-600">Still being reviewed. Not public.</span>
+                </span>
+              </label>
+              <label class="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-gray-300 bg-white p-4 has-[:checked]:border-green-700 has-[:checked]:bg-green-50">
+                <input type="radio" name="f-status" value="published" class="mt-1 h-5 w-5 shrink-0 accent-brand-blue" />
+                <span>
+                  <span class="block text-lg font-semibold text-gray-900">Published</span>
+                  <span class="block text-sm text-gray-600">Approved. Shown to everyone.</span>
+                </span>
+              </label>
+              <label class="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-gray-300 bg-white p-4 has-[:checked]:border-gray-600 has-[:checked]:bg-gray-100">
+                <input type="radio" name="f-status" value="hidden" class="mt-1 h-5 w-5 shrink-0 accent-brand-blue" />
+                <span>
+                  <span class="block text-lg font-semibold text-gray-900">Hidden</span>
+                  <span class="block text-sm text-gray-600">Kept here, but not public.</span>
+                </span>
+              </label>
+            </div>
+            <p class="mt-3 text-base text-gray-700">After saving, click <strong>Rebuild site</strong> at the top of this page to update the public site.</p>
+          </fieldset>
+
           <p id="biz-form-msg" class="hidden text-lg font-semibold text-brand-red-dark" role="alert"></p>
-          <div class="flex gap-3">
-            <button type="submit" class="tap-target rounded-lg bg-brand-blue px-6 text-lg font-semibold text-white hover:opacity-90">Save</button>
+          <div class="flex flex-wrap gap-3">
+            <button type="submit" id="biz-save" class="tap-target whitespace-nowrap rounded-lg bg-brand-blue px-6 text-lg font-semibold text-white hover:opacity-90">Save</button>
             <button type="button" id="biz-cancel" class="tap-target rounded-lg border-2 border-gray-400 px-6 text-lg font-semibold text-gray-700 hover:bg-gray-100">Cancel</button>
           </div>
         </form>
@@ -485,6 +507,25 @@ const refData = JSON.stringify({
       loadBusinesses();
     });
 
+    // --- status choice (bottom of the editor) ---
+    const statusRadios = form.querySelectorAll<HTMLInputElement>('input[name="f-status"]');
+    let savedStatus: string | null = null; // null while adding a new business
+    const currentStatus = (): string =>
+      [...statusRadios].find((radio) => radio.checked)?.value ?? "draft";
+    // The Save button says what saving will do.
+    function updateSaveLabel(): void {
+      const status = currentStatus();
+      document.getElementById("biz-save")!.textContent =
+        status === "draft"
+          ? "Save as draft"
+          : status === savedStatus
+            ? "Save changes"
+            : status === "published"
+              ? "Save and publish"
+              : "Save and hide";
+    }
+    statusRadios.forEach((radio) => radio.addEventListener("change", updateSaveLabel));
+
     function openEditor(b: any | null): void {
       formMsg.classList.add("hidden");
       document.getElementById("biz-form-title")!.textContent = b ? "Edit business" : "Add business";
@@ -494,7 +535,10 @@ const refData = JSON.stringify({
       (document.getElementById("f-trade") as HTMLSelectElement).value = b?.trade ?? TRADES[0]?.slug ?? "";
       (document.getElementById("f-county") as HTMLSelectElement).value = b?.county ?? COUNTIES[0] ?? "";
       setVal("f-city", b?.city);
-      (document.getElementById("f-status") as HTMLSelectElement).value = b?.status ?? "draft";
+      savedStatus = b?.status ?? null;
+      const status = savedStatus ?? "draft";
+      statusRadios.forEach((radio) => (radio.checked = radio.value === status));
+      updateSaveLabel();
       setVal("f-phone", b?.phone);
       setVal("f-email", b?.email);
       setVal("f-website", b?.website);
@@ -575,7 +619,7 @@ const refData = JSON.stringify({
         trade: (document.getElementById("f-trade") as HTMLSelectElement).value,
         county: (document.getElementById("f-county") as HTMLSelectElement).value,
         city: val("f-city"),
-        status: (document.getElementById("f-status") as HTMLSelectElement).value,
+        status: currentStatus(),
         phone: val("f-phone") || null,
         email: val("f-email") || null,
         website: val("f-website") || null,
